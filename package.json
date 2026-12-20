@@ -9,7 +9,7 @@
   "scripts": {
     "check": "node --check vendor/room-reflector.js && node --check vendor/gltf-loader.js && node --check src/resident.js && node --check src/loader.js && node --check src/rendering.js && node --check src/lighting.js && node --check src/app.js && node --check src/floor-extension.js && node --check src/state.js && node --check src/sound.js && node --check scripts/build.mjs && node --check scripts/serve.mjs",
     "build": "node scripts/build.mjs",
-    "dev": "node scripts/build.mjs --local && node scripts/serve.mjs",
+    "dev": "node scripts/build.mjs && node scripts/serve.mjs",
     "preview": "node scripts/serve.mjs"
   }
 }

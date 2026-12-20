@@ -143,8 +143,12 @@ kbd {display:grid;place-items:center;height:21px;min-width:21px;font:550 11px -a
 @media(max-width:470px){
   .view-field {left:10px;padding-left:8px}
   .room-toolbar {right:10px}
-  .view-field select {max-width:calc(100vw - 255px)}
+  .view-field select {max-width:calc(100vw - 267px)}
   .view-field .logo {width:18px;height:18px}
+}
+@media(min-width:361px) and (max-width:404px){
+  .view-field .logo {display:none}
+  .view-field select {max-width:calc(100vw - 249px)}
 }
 @media(max-width:360px){
   .day-controls {position:absolute;right:0;top:54px}

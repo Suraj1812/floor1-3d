@@ -4,8 +4,8 @@
   const stage = root.querySelector('.room-stage');
   try {
     if (!window.THREE) throw new Error('The 3D library could not load.');
-    await loader.step(10,'Downloading artwork and video');
-    const {artwork,videoURL,model:residentData,surfaces,portrait,error}=await loader.media;
+    await loader.step(10,'Loading the character and room');
+    const {artwork,videoURL,model:residentData,surfaces,error}=await loader.media;
     if(error)throw error;
     await loader.step(25,'Making surface textures');
     const T = window.THREE;
@@ -1005,7 +1005,7 @@
       const reverse=print.clone();reverse.position.z=-.036;reverse.rotation.y=Math.PI;bedArt.add(reverse);bedArtReverse.push(reverse);
     }
     await loader.step(52,'Draping fabrics');
-    const residentPromise=window.createResident(T,residentData,portrait,camera,scene,contactMap,remote);
+    const residentPromise=window.createResident(T,residentData,camera,scene,contactMap,remote);
     // Soft single bed, lounge upholstery and woven rug. Texture coordinates on
     // the cloth meshes are in feet, so thread density stays constant over folds.
     let textileSeed=31;
@@ -1182,19 +1182,40 @@
     // the hem weighted at the mattress edge while the resident settles in.
     for(let i=0;i<duvetPos.count;i++){
       const x=Math.abs(duvetPos.getX(i)-4.44),z=duvetPos.getZ(i);
-      const center=Math.exp(-Math.pow(x/1.03,5));
+      const center=Math.exp(-Math.pow(x/1.06,5));
       const legs=Math.exp(-Math.pow((x-.51)/.36,2));
       const toes=Math.exp(-Math.pow((z-.11)/.49,2));
       const rise=T.MathUtils.smoothstep(z,-.65,-.12)*(1-T.MathUtils.smoothstep(z,3.74,4.38));
       const chest=T.MathUtils.smoothstep(z,1.3,2.6);
       settledDuvet[i*3+1]+=rise*(center*(.63+.455*chest)+legs*(.19+.32*toes)*(1-chest)+.26*toes*center);
-      settledDuvet[i*3+2]-=rise*center*chest*.26+center*.325*(1-T.MathUtils.smoothstep(z,-.2,.41));
+      settledDuvet[i*3+2]-=rise*center*chest*.26+center*.407*(1-T.MathUtils.smoothstep(z,-.14,.41));
     }
-    let coverAmount=0;
-    function settleDuvet(amount){
-      if(amount===coverAmount)return;
-      coverAmount=amount;
-      for(let i=0;i<flatDuvet.length;i++)duvetPos.array[i]=flatDuvet[i]+amount*(settledDuvet[i]-flatDuvet[i]);
+    // Fold the duvet against the wall before the legs swing onto the bed.
+    // Open it over the body only after the shoes have cleared the mattress.
+    const foldedDuvet=flatDuvet.slice();
+    for(let i=0;i<flatDuvet.length;i+=3){
+      const u=(5.93-flatDuvet[i])/3.04,z=flatDuvet[i+2],fold=u*18+.26*Math.sin(z*4);
+      foldedDuvet[i]=5.93-.435*u+.044*Math.sin(fold);
+      foldedDuvet[i+1]=Math.max(flatDuvet[i+1],1.45)+.24*u+.095*Math.sin(fold+.75);
+    }
+    let coverAmount=0,foldAmount=0;
+    function settleDuvet(amount,fold){
+      if(amount===coverAmount&&fold===foldAmount)return;
+      coverAmount=amount;foldAmount=fold;
+      const loft=Math.sin(amount*Math.PI)*.24;
+      const edgeLift=phase(amount,0,.135)*(1-phase(amount,.81,1));
+      for(let i=0;i<flatDuvet.length;i+=3){
+        const x=flatDuvet[i]+fold*(foldedDuvet[i]-flatDuvet[i]);
+        duvetPos.array[i]=x;
+        const drape=flatDuvet[i+1]+fold*(foldedDuvet[i+1]-flatDuvet[i+1])
+          +amount*(settledDuvet[i+1]-flatDuvet[i+1])+loft;
+        const z=flatDuvet[i+2]+(amount+edgeLift*(1-amount))*(settledDuvet[i+2]-flatDuvet[i+2]);
+        // Lift the moving hem over the toes and hands as the fabric unfolds.
+        const across=phase(x,3.3,3.62)*(1-phase(x,5.36,5.7));
+        const along=phase(z,-.81,-.47)*(1-phase(z,3.96,4.42));
+        duvetPos.array[i+1]=Math.max(drape,edgeLift*across*along*(2.67+.07*Math.cos(z*3)));
+        duvetPos.array[i+2]=z;
+      }
       duvetPos.needsUpdate=true;duvet.geometry.computeVertexNormals();
     }
 
@@ -1625,10 +1646,10 @@
     }
     const halfPi=Math.PI/2;
     const poseSpots={
-      bed:{mark:[2.17,2.63],seat:[3.32,1.92,2.63],yaw:-halfPi,pitch:1.07,shot:[-2.38,4.52,.18],focus:[4.23,1.9,2.43]},
-      sofa:{mark:[-2.55,-2.35],seat:[-4.39,1.72,-2.35],yaw:halfPi,pitch:-.09,shot:[1.1,3.84,.86],focus:[-4,2.68,-2.43]},
-      chair:{mark:[1.37,-2.13],seat:[1.34,2.1,-3.5],yaw:0,pitch:-.15,shot:[.48,4.28,2.34],focus:[2.95,2.95,-3.5]},
-      frontSofa:{mark:[2.56,25.98],seat:[4.02,1.62,26.15],yaw:-halfPi,pitch:-.08,shot:[-2.92,4.2,29.35],focus:[3.73,2.36,26.22]},
+      bed:{mark:[2.17,2.63],seat:[3.32,1.92,2.63],yaw:-halfPi,pitch:1.07,approachShot:[-4.32,4.35,2.82],shot:[-2.38,4.52,.18],focus:[4.23,1.9,2.43]},
+      sofa:{mark:[-2.55,-2.35],seat:[-4.39,1.72,-2.35],yaw:halfPi,pitch:-.09,approachShot:[4.24,4.75,-2.32],shot:[1.1,3.84,.86],focus:[-4,2.68,-2.43]},
+      chair:{mark:[1.37,-2.13],seat:[1.34,2.1,-3.5],yaw:0,pitch:-.15,approachShot:[-4.97,4.42,-.8],shot:[.48,4.28,2.34],focus:[2.95,2.95,-3.5]},
+      frontSofa:{mark:[2.56,25.98],seat:[4.02,1.62,26.15],yaw:-halfPi,pitch:-.08,approachShot:[-4.6,4.41,26.1],shot:[-2.92,4.2,29.35],focus:[3.73,2.36,26.22]},
       wc:{mark:[0,17.96],seat:[0,1.79,18.9],yaw:Math.PI,pitch:-.16,shot:[0,4.4,15.12],focus:[0,2.8,19]}
     };
     const phase=(value,a,b)=>T.MathUtils.smoothstep(value,a,b);
@@ -1636,15 +1657,16 @@
     const resident=await residentPromise;
     const {hipHeight,eyeHeight}=resident, strideLength=4.62;
     const residentState={pelvis:new T.Vector3(),yaw:0,pitch:0,firstPerson:true,walk:0,sit:0,recline:0,lean:0,
-      reach:0,tv:false,chair:0,still:reducedMotion.matches,floor:0};
+      reach:0,tv:false,chair:0,grip:0,gripPoint:new T.Vector3(),still:reducedMotion.matches,floor:0};
     const seatPoint=new T.Vector3(),mark=new T.Vector3(),eye=new T.Vector3(),focus=new T.Vector3(),shot=new T.Vector3();
     const poseTools=root.querySelector('.pose-tools'),viewPerson=root.querySelector('[data-person]');
-    const standButton=root.querySelector('[data-stand]');
+    const standButton=root.querySelector('[data-stand]'),seatTV=root.querySelector('[data-seat-tv]');
     function updateViewTools(){
       viewPerson.setAttribute('aria-pressed',String(observerView));
       viewPerson.title=observerView?'First person (V)':'Third person (V)';
       viewPerson.setAttribute('aria-label',viewPerson.title);
       poseTools.hidden=!pose||!!camTween;
+      seatTV.hidden=!pose||pose.key==='wc'||pose.key==='bed';
       if(pose)standButton.textContent=pose.key==='bed'?'Get up':'Stand up';
       root.classList.toggle('seated',!!pose);
     }
@@ -1653,7 +1675,7 @@
     }
     viewPerson.addEventListener('click',()=>{changePerspective();viewPerson.blur();});
     standButton.addEventListener('click',()=>exitPose());
-    root.querySelector('[data-seat-tv]').addEventListener('click',()=>{
+    seatTV.addEventListener('click',()=>{
       const item=pose?.key==='frontSofa'?'front-tv':'back-tv';
       triggerGesture(item,itemsById.get(item).actions()[0]);
     });
@@ -1677,14 +1699,53 @@
       gesture={t:0,duration:id.includes('tv')?1.06:.83,tv:id.includes('tv'),apply,done:false};
       closeCard();
     }
+    // Prefer a direct approach. Only look for a detour if the segment would
+    // cross a piece of furniture, a closed door, or a wall.
+    function routeTo(spot){
+      const start=walkPosition.clone();start.y=hipHeight;
+      const goal=new T.Vector3(spot.mark[0],hipHeight,spot.mark[1]);
+      function clear(a,b){
+        const n=Math.ceil(a.distanceTo(b)/.12);
+        for(let j=1;j<n;j++){
+          if(blocked(T.MathUtils.lerp(a.x,b.x,j/n),T.MathUtils.lerp(a.z,b.z,j/n)))return false;
+        }
+        return true;
+      }
+      if(clear(start,goal))return new T.LineCurve3(start,goal);
+      const points=goal.z<6?
+        [[-3.92,1.47],[-2.51,1.52],[-.6,-2.25],[.68,-1.62],[2.13,-1.67],[1.78,1.8],[-4.1,5.17]]:
+        goal.z>20?[[.14,30.51],[2.39,28.43],[2.45,26.67],[2.43,24.61],[-.64,25.25],[-1.41,26.7],[-.73,28.72]]:
+        [[0,16.5],[.05,15.7]];
+      const nodes=[start,...points.map(([x,z])=>new T.Vector3(x,hipHeight,z)),goal];
+      const costs=nodes.map(()=>Infinity),previous=[],visited=new Set();
+      costs[0]=0;
+      while(visited.size<nodes.length){
+        let next=-1;
+        for(let i=0;i<nodes.length;i++){
+          if(!visited.has(i)&&costs[i]<(next<0?Infinity:costs[next]))next=i;
+        }
+        if(next<0)return null;
+        if(nodes[next]===goal)break;
+        visited.add(next);
+        for(let i=1;i<nodes.length;i++){
+          if(visited.has(i))continue;
+          const cost=costs[next]+nodes[next].distanceTo(nodes[i]);
+          if(cost<costs[i]&&clear(nodes[next],nodes[i])){costs[i]=cost;previous[i]=next;}
+        }
+      }
+      const path=[];
+      for(let i=nodes.length-1;i!==undefined;i=previous[i])path.unshift(nodes[i]);
+      return new T.CatmullRomCurve3(path,false,'catmullrom',.23);
+    }
     function enterPose(key){
       if(camTween||gesture||pose?.key===key)return;
       if(pose){exitPose();return;}
       const spot=poseSpots[key];
-      const distanceToSeat=Math.hypot(walkPosition.x-spot.mark[0],walkPosition.z-spot.mark[1]);
-      const approach=Math.max(.65,distanceToSeat/3.75+.27);
-      pose={key,spot,originalObserver:observerView,stand:walkPosition.clone(),startYaw:insideYaw,startPitch:insidePitch,progress:0,approach,
-        duration:approach+(key==='bed'?2.68:key==='chair'?2.28:1.45)};
+      const route=routeTo(spot);
+      if(!route){showToast('Move to the open side of the seat');return false;}
+      const approach=Math.max(.65,route.getLength()/3.75+.27);
+      pose={key,spot,route,originalObserver:observerView,startYaw:insideYaw,startPitch:insidePitch,progress:0,approach,
+        duration:approach+(key==='bed'?3.27:key==='chair'?2.94:1.45)};
       easeView(.62);camTween={direction:1};
       observerAngle=0;
       stopMovement();walkVelocity.set(0,0);turnVelocity=0;bobAmount=0;closeCard();updateViewTools();
@@ -1706,57 +1767,84 @@
       }
       if(!camTween)return false;
       const d=camTween.direction;
-      const {duration,approach,key,spot,stand,startYaw,startPitch}=pose;
+      const {duration,approach,key,spot,route,startYaw,startPitch}=pose;
       const was=pose.progress;
-      const time=pose.progress=T.MathUtils.clamp(was+(reducedMotion.matches?duration:dt)*d,0,duration);
+      // Rise where the character sat down. Do not walk the approach in reverse.
+      const end=d<0?approach:0;
+      const time=pose.progress=T.MathUtils.clamp(was+(reducedMotion.matches?duration:dt)*d,end,duration);
       // Gentle acceleration at both ends, followed by a planted turning step.
       const u=T.MathUtils.clamp(time/approach,0,1);
       const travel=u<.18?u*u/.2952:u>.82?1-(1-u)*(1-u)/.2952:(u-.09)/.82;
-      const previous=state.pelvis.clone();
-      const t=time-approach,turn=phase(t,-.16,.54),sit=phase(t,.48,1.31);
+      const previousX=state.pelvis.x,previousZ=state.pelvis.z;
       const chairPose=key==='chair',bedPose=key==='bed';
+      const t=time-approach-(chairPose ? .65 : 0);
+      const turn=phase(t,-.12,.57),sit=phase(t,.48,1.31);
       const roll=chairPose?phase(t,1.4,2.26):0;
       const recline=bedPose?phase(t,1.33,2.66):0;
-      const swing=bedPose?phase(t,1.19,2.09):0;
+      const swing=bedPose?phase(t,1.27,2.14):0;
       mark.set(spot.mark[0],hipHeight,spot.mark[1]);seatPoint.set(...spot.seat);
-      const heading=Math.atan2(mark.x-stand.x,mark.z-stand.z);
-      state.pelvis.set(stand.x,hipHeight,stand.z).lerp(mark,travel).lerp(seatPoint,sit);
+      const tangent=route.getTangentAt(travel);
+      const heading=Math.atan2(tangent.x,tangent.z);
+      route.getPointAt(travel,state.pelvis).lerp(seatPoint,sit);
       state.yaw=angleMix(angleMix(startYaw,heading,phase(travel,0,.33)),spot.yaw,turn);
+      state.grip=0;
       if(chairPose){
-        const pull=phase(time,Math.max(0,approach-.7),approach+.35);
+        const pull=phase(t,-.62,.13);
         chair.position.x=2.35-pull+roll;
         chair.rotation.y=.12+(-halfPi-.12)*pull*(1-roll);
-        state.pelvis.x+=roll;state.yaw+=roll*(halfPi+.12);
+        state.pelvis.x+=roll;
+        // Look at the backrest while taking hold, then turn into the seat.
+        const faceChair=angleMix(heading,Math.PI,phase(t,-1.15,-.57));
+        state.yaw=angleMix(angleMix(startYaw,faceChair,phase(travel,0,.33)),0,turn)+roll*(halfPi+.12);
+        state.grip=phase(t,-1.01,-.61)*(1-phase(t,-.25,.06));
+        state.gripPoint.set(-.89,3.88,.48).applyQuaternion(chair.quaternion).add(chair.position);
       }
       if(bedPose){
         state.pelvis.x+=1.12*swing;state.pelvis.z+=.43*swing;
-        state.pelvis.y+=.022*recline+.105*Math.sin(swing*Math.PI);
+        state.pelvis.y+=.022*recline+.175*Math.sin(swing*Math.PI);
         state.yaw-=halfPi*swing;
       }
-      state.legLift=bedPose?phase(t,1.14,1.94):0;
+      state.legLift=bedPose?phase(t,1.11,1.78):0;
       state.sit=sit;state.recline=recline;state.chair=chairPose?sit:0;
-      state.lean=.36*Math.sin(sit*Math.PI)-.055*recline+.145*roll;
-      const speed=dt?Math.hypot(previous.x-state.pelvis.x,previous.z-state.pelvis.z)/dt:0;
+      state.lean=.36*Math.sin(sit*Math.PI)-.055*recline+.145*roll+.18*state.grip;
+      const speed=dt?Math.hypot(previousX-state.pelvis.x,previousZ-state.pelvis.z)/dt:0;
       const shuffle=Math.sin(turn*Math.PI)*.28;
       state.stride=d*Math.min(1.24,speed/strideLength+shuffle);
       state.walk=Math.min(1,Math.abs(state.stride)*1.2)*(1-phase(t,.02,.48));
-      state.gaze=Math.sin(turn*Math.PI)*.14;
+      state.gaze=Math.sin(turn*Math.PI)*.19;
       state.floor=0;
       insideYaw=state.yaw;
       insidePitch=T.MathUtils.lerp(startPitch,bedPose?-.19:spot.pitch,turn)+recline*1.26;
       eye.set(0,eyeHeight-hipHeight,.34+state.lean).applyEuler(new T.Euler(-recline*halfPi,state.yaw,0,'YXZ'));
       walkPosition.copy(state.pelvis).add(eye);
-      if((was<approach+.9)!==(time<approach+.9))sound?.rustle();
-      if(Math.floor(time*2)!==Math.floor(was*2)&&time<approach)sound?.footstep('tile',.72);
-      if(time===duration||time===0){
+      if((was<approach+(chairPose?1.55:.9))!==(time<approach+(chairPose?1.55:.9)))sound?.rustle();
+      if(time<approach){
+        const lastStep=Math.floor(bobPhase/Math.PI);
+        bobPhase+=dt*speed*2*Math.PI/strideLength;
+        if(Math.floor(bobPhase/Math.PI)!==lastStep)sound?.footstep('tile',.72);
+      }
+      if(time===duration||time===end){
         if(!reducedMotion.matches&&time===duration)observerView=true;
         camTween=null;
-        if(time===0){
-          easeView(.52);walkPosition.copy(stand);insideYaw=startYaw;insidePitch=startPitch;observerView=pose.originalObserver;pose=null;
+        if(time===end){
+          easeView(.52);
+          walkPosition.copy(mark);walkPosition.y=eyeHeight;
+          insideYaw=chairPose?2.12:state.yaw;insidePitch=chairPose?-.42:-.18;
+          observerView=pose.originalObserver;pose=null;selectedView=null;
         }
         updateViewTools();
       }
       return true;
+    }
+    let followYaw=0;
+    function freeCameraDistance(origin,heading){
+      const dx=-Math.sin(heading),dz=-Math.cos(heading);
+      for(let r=.26;r<6.65;r+=.26){
+        const x=origin.x+r*dx,z=origin.z+r*dz;
+        if(barriers.some(b=>b.active!==false&&Math.abs(x-b.x)<b.w/2+.21&&Math.abs(z-b.z)<b.d/2+.21)
+          ||(x> -2.96&&x<.39&&z>3.85&&z<6.1))return Math.max(.32,r-.26);
+      }
+      return 6.65;
     }
     function frameResident(dt){
       const state=residentState;
@@ -1768,38 +1856,62 @@
         const turning=Math.min(1,Math.abs(turnVelocity)/1.9);
         if(turning>0&&state.walk<.21){state.stride=.58*turning;state.walk=.24*turning;}
         state.gaze=-turnVelocity*.132;
-        state.yaw=insideYaw;state.legLift=state.sit=state.recline=state.lean=state.chair=0;
+        state.yaw=insideYaw;state.grip=state.legLift=state.sit=state.recline=state.lean=state.chair=0;
       }
       const watch=observerView||!!camTween;
       state.pitch=insidePitch;state.still=reducedMotion.matches;state.firstPerson=(!watch&&!blendCamera)&&view==='inside';
-      settleDuvet(phase(state.recline,.37,.975));
+      const bedTime=pose?.key==='bed'?pose.progress-pose.approach:-1;
+      const cover=phase(bedTime,2.13,3.23);
+      settleDuvet(cover,phase(bedTime,.01,.96)*(1-cover));
       resident.update(dt,state);
-      viewPerson.hidden=view!=='inside';
-      root.querySelector('[data-seat-tv]').hidden=!pose||pose.key==='wc'||pose.key==='bed';
       if(!watch||view!=='inside')return;
+      let wide=0;
       if(pose){
         focus.set(...pose.spot.focus);
         shot.set(...pose.spot.shot);
+        if(camera.aspect<.78&&pose.key==='bed'){
+          // Frame the entire length of the mattress on portrait screens.
+          shot.set(-4.92,5.43,.26);
+          focus.set(4.36,1.98,2.69);
+        }
         if(camTween){
-          const approach=1-phase(pose.progress,0,pose.approach+.75);
-          focus.lerp(state.pelvis,approach*.8);
-          shot.y+=.7*approach;
+          // The wide camera stays on one side of the approach path. Move
+          // to the closer seated composition as the knees bend.
+          const t=pose.progress-pose.approach-(pose.key==='chair' ? .65 : 0);
+          wide=1-phase(t,.12,1.4);
+          focus.lerp(state.pelvis,.86*wide);
+          if(pose.spot.approachShot)shot.lerp(eye.set(...pose.spot.approachShot),wide);
         }
         shot.sub(focus).applyAxisAngle(camera.up,observerAngle).add(focus);
+        if(observerAngle){
+          const direction=Math.atan2(focus.x-shot.x,focus.z-shot.z);
+          const distance=Math.hypot(shot.x-focus.x,shot.z-focus.z);
+          const clearance=freeCameraDistance(focus,direction);
+          if(clearance<distance){
+            shot.x=focus.x-clearance*Math.sin(direction);
+            shot.z=focus.z-clearance*Math.cos(direction);
+            // Lift the camera if the orbit runs into the wall behind a seat.
+            shot.y=Math.max(shot.y,focus.y+Math.min(4.35,distance-clearance));
+          }
+        }
       }else{
-        focus.copy(state.pelvis);focus.y+=.52;
-        shot.copy(focus).add(new T.Vector3(-Math.sin(insideYaw)*6.3,1.58,-Math.cos(insideYaw)*6.3));
-      }
-      const room=state.pelvis.z<6.15?[-5.68,5.68]:state.pelvis.z>20.2?[20.55,31.81]:null;
-      shot.x=T.MathUtils.clamp(shot.x,-5.62,5.62);
-      if(room)shot.z=T.MathUtils.clamp(shot.z,...room);
-      if(shot.distanceToSquared(focus)<9){
-        shot.copy(focus).add(new T.Vector3(4.5*Math.cos(insideYaw),1.5,-4.5*Math.sin(insideYaw)));
-        shot.x=T.MathUtils.clamp(shot.x,-5.58,5.58);
-        if(room)shot.z=T.MathUtils.clamp(shot.z,...room);
+        focus.copy(state.pelvis);focus.y+=.22;
+        // Find a shoulder angle with room for the camera before approaching
+        // the wall. Keep the previous side if both are equally good.
+        let best=-Infinity,heading=insideYaw;
+        for(const a of [0,.55,-.55,1.16,-1.16,1.78,-1.78,2.3,-2.3,Math.PI]){
+          const h=insideYaw+a;
+          const room=freeCameraDistance(focus,h);
+          const score=room-Math.abs(a)*.86-Math.abs(angleMix(h,followYaw,1)-h)*.34;
+          if(score>best){best=score;heading=h;}
+        }
+        followYaw=blendCamera||reducedMotion.matches?heading:angleMix(followYaw,heading,1-Math.exp(-dt*8));
+        const radius=freeCameraDistance(focus,followYaw);
+        shot.set(focus.x-Math.sin(followYaw)*radius,focus.y+1.38,focus.z-Math.cos(followYaw)*radius);
+        wide=.55;
       }
       camera.position.copy(shot);camera.lookAt(focus);
-      camera.fov=Math.min(92,(camera.aspect<.85?76:61)+(distance-27)*1.2);
+      camera.fov=Math.min(92,(camera.aspect<.85?76:61)+(distance-27)*1.2+wide*15);
       camera.updateProjectionMatrix();
     }
     const poseAction=key=>{
@@ -1959,6 +2071,11 @@
         view='inside';
         const [x,y,z,yaw,pitch,zoom]=presets[key];
         walkPosition.set(x,y,z);insideYaw=yaw;insidePitch=pitch;distance=zoom;
+        if(camera.aspect<.8){
+          if(key==='storage'){insideYaw=.44;insidePitch=-.395;}
+          if(key==='gallery')insideYaw=-2.16;
+          if(key==='desk')insideYaw=2.13;
+        }
       }else{
         view=key;theta=key==='top'?0:-.56;phi=key==='top'?.0001:.76;distance=26;
       }
@@ -2006,7 +2123,7 @@
         root.querySelector('[data-sofa-color]').value=sofaColor;
         root.querySelector('[data-tv-angle]').textContent=tvTilt+'°';
         root.querySelector('[data-tv-tilt]').value=tvTilt;
-        root.querySelector('.walk-controls').hidden=!inside;hint.hidden=!inside;
+        root.querySelector('.walk-controls').hidden=!inside;hint.hidden=!inside;viewPerson.hidden=!inside;
         root.querySelector('[data-auto]').checked=lightMode==='auto';
         root.querySelectorAll('[data-light]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.light===(evening?'night':'day'))));
         const frontTvButton=root.querySelector('[data-front-tv]');
@@ -2106,7 +2223,20 @@
     const bedroomBarriers=[{x:-6.1,z:0,w:.18,d:12},{x:6.1,z:0,w:.18,d:12},{x:0,z:-6.1,w:12.4,d:.18},
       {x:-6,z:6.1,w:.25,d:.18},{x:-1.3,z:6.1,w:3.15,d:.18},{x:3.15,z:6.1,w:5.7,d:.18}];
     const barriers=[...bedroomBarriers,...floorExtension.barriers,...doors.map(d=>d.barrier)];
-    function blocked(x,z){return barriers.some(b=>b.active!==false&&Math.abs(x-b.x)<b.w/2+.18&&Math.abs(z-b.z)<b.d/2+.18);}
+    // Furniture clearance leaves a walkable aisle between the end of the
+    // sectional and the workstation, as well as space beside the bed.
+    const furniture=[
+      [-5.98,-3.38,-5.97,.59],[-3.38,-1.27,-5.96,-3.36],
+      [-2.72,.12,4.05,6],[2.96,5.96,-.53,5.98],[1.21,2.91,4.53,5.96],
+      [3.45,5.96,-5.95,-.95],[1.25,3.25,-4.59,-2.59],[2.92,5.65,22.69,29.92],
+      [-4.53,-1.1,20.96,23.35],[-4.62,-3.38,23.35,24.75],
+      [-2.2,-1,23.35,24.75],[-5.9,-4.8,23.85,29.35]
+    ];
+    function blocked(x,z){
+      return barriers.some(b=>b.active!==false&&Math.abs(x-b.x)<b.w/2+.29&&Math.abs(z-b.z)<b.d/2+.29)
+        ||furniture.some(b=>x>b[0]-.32&&x<b[1]+.32&&z>b[2]-.32&&z<b[3]+.32)
+        ||(x-.8)**2+(z-26.8)**2<1.58**2;
+    }
     let turnVelocity=0;const WALK_SPEED=4.5,TURN_SPEED=1.9,walkVelocity=new T.Vector2(),desiredVelocity=new T.Vector2();
     function walk(dt){
       if(view!=='inside'){walkVelocity.set(0,0);bobAmount=0;turnVelocity=0;return false;}
@@ -2120,7 +2250,7 @@
       turnVelocity+=(side*TURN_SPEED-turnVelocity)*Math.min(1,dt*10);
       if(Math.abs(turnVelocity)<.01&&!side)turnVelocity=0;else insideYaw-=turnVelocity*dt;
       if(forward&&Math.abs(insidePitch)>.01)insidePitch+=(0-insidePitch)*Math.min(1,dt*1.6);
-      if(forward){const k=WALK_SPEED/Math.max(1,Math.abs(forward));desiredVelocity.set(Math.sin(insideYaw)*forward*k,Math.cos(insideYaw)*forward*k);}
+      if(forward){const k=(forward<0 ? .68 : 1)*WALK_SPEED/Math.max(1,Math.abs(forward));desiredVelocity.set(Math.sin(insideYaw)*forward*k,Math.cos(insideYaw)*forward*k);}
       else desiredVelocity.set(0,0);
       walkVelocity.lerp(desiredVelocity,Math.min(1,dt*(forward?9:7)));
       const speed=walkVelocity.length();
@@ -2177,8 +2307,19 @@
       }
       requestAnimationFrame(animateFan);
     }
-    await loader.step(81,'Compiling materials');
+    await loader.step(81,'Preparing textures');
     resizeScene();
+    // Upload surfaces in other rooms as well. Frustum culling would normally
+    // defer the upload until the first time a material appears on screen.
+    const textures=new Set();
+    scene.traverse(object=>{
+      if(!object.material)return;
+      for(const value of Object.values(object.material)){
+        if(value?.isTexture&&!value.isVideoTexture&&!value.isRenderTargetTexture)textures.add(value);
+      }
+    });
+    for(const map of textures)renderer.initTexture(map);
+    await loader.step(86,'Compiling materials');
     await floorExtension.warmVideo();
     if(usePostProcessing)renderer.setRenderTarget(renderTarget);
     await renderer.compileAsync(scene,camera);
@@ -2188,8 +2329,12 @@
     resident.actor.visible=false;
     captureRoomReflections();
     resident.actor.visible=true;
+    await loader.step(95,'Preparing reflections');
+    walkPosition.set(...presets.mirror.slice(0,3));insideYaw=0;insidePitch=-.16;
     render();
-    await loader.step(97,'Finishing the walkthrough');
+    chooseView('inside');
+    render();
+    await loader.step(98,'Finishing the walkthrough');
     resize.observe(stage);ready=true;
     await loader.reveal();
     requestAnimationFrame(animateFan);

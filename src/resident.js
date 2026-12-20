@@ -1,6 +1,6 @@
 /* One skinned resident for the eye-level camera, the observer and both mirrors.
    The source uses meters, the floor uses feet. */
-window.createResident = async function (T, data, portrait, camera, scene, contactMap, remote) {
+window.createResident = async function (T, data, camera, scene, contactMap, remote) {
   const gltf=await new window.RoomGLTFLoader().parseAsync(data,'');
   const rig=gltf.scene, actor=new T.Group();
   actor.name='resident';
@@ -14,8 +14,6 @@ window.createResident = async function (T, data, portrait, camera, scene, contac
   mesh.frustumCulled=false;
   const headMask={value:0}, eyesClosed={value:0};
   let firstPerson=true;
-  const face=portrait?new T.Texture(portrait):null;
-  if(face){face.colorSpace=T.SRGBColorSpace;face.needsUpdate=true;}
   // Keep reference coordinates for the skin shader independent of tailoring
   // and bone motion. The scan is in meters with the arms in an A pose.
   const positions=mesh.geometry.attributes.position;
@@ -45,7 +43,7 @@ window.createResident = async function (T, data, portrait, camera, scene, contac
     }else positions.setXYZ(i,x*width,y,z*depth);
   }
   positions.needsUpdate=true;
-  mesh.geometry.setAttribute('portraitPosition',original);
+  mesh.geometry.setAttribute('bindPosition',original);
   // Keep the authored smooth normals across UV islands. Recomputing normals
   // per index here would light adjacent patches of the same cheek differently.
   mesh.geometry.computeBoundingBox();
@@ -57,13 +55,11 @@ window.createResident = async function (T, data, portrait, camera, scene, contac
   material.onBeforeCompile=shader=>{
     shader.uniforms.eyeView=headMask;
     shader.uniforms.sleeping=eyesClosed;
-    if(face)shader.uniforms.portrait={value:face};
-    shader.vertexShader='attribute vec3 portraitPosition;\nvarying vec3 rest;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\n rest=portraitPosition;');
+    shader.vertexShader='attribute vec3 bindPosition;\nvarying vec3 rest;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n rest=bindPosition;');
     shader.fragmentShader=`
       varying vec3 rest;
       uniform float eyeView, sleeping;
-      ${face?'uniform sampler2D portrait;':''}
     `+shader.fragmentShader.replace('#include <map_fragment>',`
       if(eyeView>.5 && rest.y>1.425 && abs(rest.x)<.19)discard;
       #include <map_fragment>
@@ -72,9 +68,9 @@ window.createResident = async function (T, data, portrait, camera, scene, contac
       float shirt=smoothstep(.81,.94,rest.y)*(1.-smoothstep(1.457,1.50,rest.y))*neutral;
       diffuseColor.rgb*=mix(vec3(1.),vec3(.187,.197,.23),shirt);
       // Continuous ribbing around the collar covers the scan's pale neckline.
-      float neckLine=1.429+.038*pow(min(1.,abs(rest.x)*10.),1.55);
-      float collar=smoothstep(neckLine-.026,neckLine-.009,rest.y)*
-        (1.-smoothstep(neckLine-.002,neckLine,rest.y))*smoothstep(.01,.035,rest.z);
+      float neckLine=1.447+.028*pow(min(1.,abs(rest.x)*11.),2.);
+      float collar=smoothstep(neckLine-.052,neckLine-.036,rest.y)*
+        (1.-smoothstep(neckLine-.002,neckLine,rest.y))*smoothstep(-.017,.012,rest.z)*(1.-smoothstep(.077,.105,abs(rest.x)));
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.018,.022),collar);
       // Reduce the scanned arm hair and mottling without flattening the folds
       // of the T-shirt or the knuckle detail of the hands.
@@ -83,57 +79,18 @@ window.createResident = async function (T, data, portrait, camera, scene, contac
       float exposed=arm*(1.-neutral);
       vec3 warmSkin=vec3(.64,.315,.186);
       diffuseColor.rgb=mix(diffuseColor.rgb,warmSkin,exposed*(.25+.395*forearm));
-      ${face?`
-      if(rest.y>1.405 && abs(rest.x)<.13) {
-        // Project from the undeformed head onto the source portrait. Keep the
-        // original hair volume, ear contours and side silhouette around it.
-        float x=rest.x+.002, y=rest.y;
-        float py=496.-(y-1.63)*2640.-155.*x+max(1.55-y,0.)*463.;
-        py+=max(0.,y-1.686)*544.;
-        float px=556.+x*mix(2770.,2320.,smoothstep(1.635,1.71,y))+(1.63-y)*130.;
-        px-=smoothstep(1.64,1.733,y)*19.;
-        vec2 st=vec2(px,1426.-py)/vec2(1103.,1426.);
-        vec3 skin=texture2D(portrait,st).rgb;
-        float mask=smoothstep(-.026,.04,rest.z)*(1.-smoothstep(.071,.088,abs(x)));
-        mask*=smoothstep(1.478,1.518,y)*(1.-smoothstep(1.75,1.781,y));
-        // Reject the white backdrop only at the outer silhouette. The center
-        // of the face includes real highlights on the brow, cheeks and nose.
-        float perimeter=max(smoothstep(.068,.087,abs(x)),smoothstep(1.748,1.768,y));
-        mask*=1.-perimeter*smoothstep(.64,.91,min(skin.b,min(skin.r,skin.g)));
-        float side=smoothstep(.045,.082,abs(x));
-        float hairline=1.709-.045*side-.145*(1.-smoothstep(-.10,.04,rest.z));
-        float hair=smoothstep(hairline-.006,hairline+.015,y);
-        // Keep the taper above the ears. Remove the scan's brown stubble.
-        hair*=smoothstep(1.556,1.62+side*.027,y);
-        float ear=smoothstep(.074,.087,abs(x))*(1.-smoothstep(1.642,1.663,y));
-        hair*=1.-ear;
-        float strands=sin(2800.*x+460.*sin(y*12.)+510.*rest.z);
-        vec3 darkHair=vec3(.017,.013,.015)*(.86+.12*strands);
-        vec3 sides=mix(diffuseColor.rgb,warmSkin,(1.-neutral)*.56*smoothstep(1.46,1.505,y)*(1.-smoothstep(1.64,1.675,y)));
-        diffuseColor.rgb=mix(sides,darkHair,hair*.92);
-        vec2 eye=vec2((abs(px-555.)-101.)/53.,(py-497.)/21.);
-        float lid=sleeping*(1.-smoothstep(.68,1.12,length(eye)));
-        vec3 eyelid=texture2D(portrait,st-vec2(0.,.022)).rgb;
-        eyelid*=.98-.48*exp(-pow(abs(eye.y-.15+.19*eye.x*eye.x)*7.,2.));
-        skin=mix(skin,eyelid,lid);
-        diffuseColor.rgb=mix(diffuseColor.rgb,skin*vec3(.975,.952,.956),mask);
+      if(sleeping>.001 && rest.z>.073) {
+        // Roll the lids down for a blink or when the head is on the pillow.
+        vec2 eye=vec2((abs(rest.x)-.033)/.017,(rest.y-1.63)/.0065);
+        float lid=sleeping*(1.-smoothstep(.6,1.23,length(eye)));
+        float lash=exp(-pow(abs(eye.y+.27-.28*eye.x*eye.x)*5.,2.));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.35,.125,.069)*(.95-.68*lash),lid);
       }
-      `:''}
     `).replace('#include <normal_fragment_maps>',`
       vec3 baseNormal=normal;
       #include <normal_fragment_maps>
       float soften=max(.73*forearm,smoothstep(1.46,1.515,rest.y)*.95);
       normal=normalize(mix(normal,baseNormal,soften));
-    `).replace('#include <opaque_fragment>',`
-      ${face?`
-      // The reference already contains studio lighting. Reduce the second
-      // layer of direct shadows at the center, retaining indirect room light.
-      float frontal=smoothstep(.04,.09,rest.z)*smoothstep(1.494,1.525,rest.y)*
-                    (1.-smoothstep(1.665,1.71,rest.y));
-      vec3 skinFill=diffuseColor.rgb*min(vec3(1.),.57*irradiance*RECIPROCAL_PI+.23);
-      outgoingLight=mix(outgoingLight,skinFill,.46*frontal);
-      `:''}
-      #include <opaque_fragment>
     `);
   };
   // Only remove the head in the main eye-level pass. A mirror uses a separate camera.
@@ -155,6 +112,11 @@ window.createResident = async function (T, data, portrait, camera, scene, contac
     map:contactMap,opacity:.83,transparent:true,depthWrite:false
   }));
   shadow.rotation.x=-Math.PI/2;shadow.renderOrder=2;scene.add(shadow);
+  const footprints=Array.from({length:2},()=>{
+    const patch=new T.Mesh(new T.PlaneGeometry(.95,1.58),shadow.material.clone());
+    patch.rotation.x=-Math.PI/2;patch.renderOrder=3;scene.add(patch);
+    return patch;
+  });
   const control=remote.clone();
   scene.add(control);control.visible=false;
   const v=new T.Vector3(),w=new T.Vector3(),rot=new T.Quaternion();
@@ -175,8 +137,31 @@ window.createResident = async function (T, data, portrait, camera, scene, contac
     rot.multiply(parent).premultiply(parent.invert()).multiply(bone.quaternion);
     bone.quaternion.slerp(rot,weight);
   }
+  const shoulder=new T.Vector3(),goal=new T.Vector3(),elbow=new T.Vector3(),pole=new T.Vector3();
+  // Two-bone inverse kinematics for the right hand on the backrest. Use the
+  // measured upper arm and forearm lengths so the elbow cannot hyperextend.
+  function reachFor(point,weight){
+    const {arm,forearm,hand}=arms[1];
+    const inverse=rot.copy(actor.quaternion).invert();
+    arm.getWorldPosition(shoulder);
+    const upper=forearm.getWorldPosition(elbow).distanceTo(shoulder);
+    const lower=hand.getWorldPosition(goal).distanceTo(elbow);
+    goal.copy(point).sub(shoulder).applyQuaternion(inverse);
+    const length=T.MathUtils.clamp(goal.length(),Math.abs(upper-lower)+.01,upper+lower-.005);
+    goal.normalize();
+    const offset=(length*length+upper*upper-lower*lower)/(2*length);
+    pole.set(-.6,-1,-.32);
+    pole.addScaledVector(goal,-pole.dot(goal)).normalize();
+    elbow.copy(goal).multiplyScalar(offset).addScaledVector(pole,Math.sqrt(Math.max(0,upper*upper-offset*offset)));
+    goal.multiplyScalar(length).sub(elbow);
+    aim(arm,forearm,elbow.x,elbow.y,elbow.z,weight);
+    aim(forearm,hand,goal.x,goal.y,goal.z,weight);
+    hand.rotateY(-weight*1.22);
+    arm.updateWorldMatrix(true,true);
+  }
   const actionPose=new Map();
   const rootMotion=new T.Vector3();
+  const spineBase=find('Spine02'),spineMid=find('Spine01'),neck=find('neck');
   let gaze=0;
   cycle.play();
   let time=0;
@@ -203,10 +188,10 @@ window.createResident = async function (T, data, portrait, camera, scene, contac
     gaze=T.MathUtils.damp(gaze,state.gaze||0,8,dt);
     hips.rotateZ(settle*.47);
     const folded=sit*(1-recline);
-    find('Spine02').rotateX(lean-.075*folded+breathe);
-    find('Spine01').rotateX(.55*lean+.008*Math.sin(still?0:time*1.66));
-    find('neck').rotateX(-.59*pitch*(1-sit)+.058*folded+.32*recline-.45*lean+breathe*.5);
-    find('neck').rotateY(gaze+settle*1.5);
+    spineBase.rotateX(lean-.075*folded+breathe);
+    spineMid.rotateX(.55*lean+.008*Math.sin(still?0:time*1.66));
+    neck.rotateX(-.59*pitch*(1-sit)+.058*folded+.32*recline-.45*lean+breathe*.5);
+    neck.rotateY(gaze+settle*1.5);
     for(const limb of arms){
       const {sign,arm,forearm,hand,thigh,shin,foot}=limb;
       const raise=sign===-1?reach:0;
@@ -223,7 +208,8 @@ window.createResident = async function (T, data, portrait, camera, scene, contac
         const flex=Math.acos(T.MathUtils.clamp(drop/.38,-.72,.998));
         const lift=state.legLift||0;
         // Subtract the trunk rotation from the desired world-space leg angles.
-        const thighAngle=T.MathUtils.lerp(flex,Math.PI/2,lift)+.19*Math.sin(lift*Math.PI)-recline*Math.PI/2;
+        const thighAngle=T.MathUtils.lerp(flex,Math.PI/2,lift)+.19*Math.sin(lift*Math.PI)
+          +.21*lift*(1-recline)-recline*Math.PI/2;
         const shinAngle=T.MathUtils.lerp(Math.atan(tilt),Math.PI/2,lift)-recline*Math.PI/2;
         const weight=ramp(sit,0,.115);
         aim(thigh,shin,sign*(.12+.025*folded),-Math.cos(thighAngle),Math.sin(thighAngle),weight);
@@ -232,9 +218,9 @@ window.createResident = async function (T, data, portrait, camera, scene, contac
           Math.sin(lift*1.5-.89-recline*Math.PI/2),Math.cos(lift*1.5-.89-recline*Math.PI/2),weight);
       }
       const tapping=still?0:wrist*.016*Math.sin(time*8+sign);
-      aim(arm,forearm,sign*(.075-.025*folded-.20*recline),-1,.038+folded*.25+wrist*.36+raise*1.36+.11*recline,1);
+      aim(arm,forearm,sign*(.075-.025*folded-.103*recline),-1,.038+folded*.25+wrist*.36+raise*1.36+.11*recline,1);
       aim(forearm,hand,sign*(.02-.26*folded+raise*.035-.208*recline),
-        -.99+.76*folded+wrist*.29+tapping+raise*(tv?1.39:1.22),.14+folded*.98+raise*1.03-.018*recline,1);
+        -.99+.76*folded+wrist*.29+tapping+raise*(tv?1.39:1.22),.14+folded*.98+raise*1.03+.276*recline,1);
     }
     if(folded>.001){
       for(const {hand,sign} of arms)hand.rotateY(1.23*sign*folded*(1-reach));
@@ -246,6 +232,7 @@ window.createResident = async function (T, data, portrait, camera, scene, contac
     rig.position.addScaledVector(rootMotion,walk);
     rig.position.y+=breathe*.22-.08*walk;
     actor.updateMatrixWorld(true);
+    if(state.grip>.001)reachFor(state.gripPoint,state.grip);
     headCenter.setFromMatrixPosition(headBone.matrixWorld);
     headCenter.add(shift.set(0,.39,.29).applyQuaternion(actor.quaternion));
     const blink=still?0:1-T.MathUtils.smoothstep(Math.abs(time%4.77-3.58),.009,.091);
@@ -253,12 +240,22 @@ window.createResident = async function (T, data, portrait, camera, scene, contac
     shadow.visible=sit<.98;
     shadow.position.set(pelvis.x,state.floor+.048,pelvis.z);
     shadow.rotation.z=yaw;shadow.material.opacity=.9*(1-sit);
+    for(let i=0;i<2;i++){
+      const patch=footprints[i];
+      arms[i].foot.getWorldPosition(patch.position);
+      const contact=1-ramp(patch.position.y-state.floor,.6,1.09);
+      patch.visible=contact>0;
+      patch.material.opacity=.85*contact;
+      patch.position.x+=.18*Math.sin(yaw);patch.position.z+=.18*Math.cos(yaw);
+      patch.position.y=state.floor+.052;patch.rotation.z=yaw;
+    }
     control.visible=tv&&reach>.04;
+    remote.visible=!control.visible||pelvis.z>6.15;
     if(control.visible){
       arms[1].hand.getWorldPosition(control.position);
       control.position.add(shift.set(.025,.06,.22).applyQuaternion(actor.quaternion));
       control.rotation.set(.32*reach,yaw+Math.PI,0,'YXZ');
     }
   }
-  return {update,actor,hipHeight,eyeHeight,dispose(){face?.dispose();mixer.stopAllAction();}};
+  return {update,actor,hipHeight,eyeHeight,dispose(){mixer.stopAllAction();}};
 };

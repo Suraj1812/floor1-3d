@@ -32,11 +32,9 @@ window.roomLoader = (() => {
     if(!response.ok)throw new Error('The character could not be downloaded.');
     return response.arrayBuffer();
   }
-  const portraitPath=document.documentElement.dataset.portrait;
   const media=Promise.all([artwork.decode(),downloadVideo(),downloadModel(),
-    image('./assets/wood_table_001.jpg'),image('./assets/marble_01.jpg'),image('./assets/beige_wall_001.jpg'),
-    portraitPath?image(portraitPath):null])
-    .then(([,videoURL,model,wood,stone,plaster,portrait])=>({artwork,videoURL,model,surfaces:{wood,stone,plaster},portrait}))
+    image('./assets/wood_table_001.jpg'),image('./assets/marble_01.jpg'),image('./assets/beige_wall_001.jpg')])
+    .then(([,videoURL,model,wood,stone,plaster])=>({artwork,videoURL,model,surfaces:{wood,stone,plaster}}))
     .catch(error=>({error}))
     .finally(()=>clearTimeout(timeout));
   window.addEventListener('error',event=>{
