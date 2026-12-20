@@ -53,6 +53,9 @@ class Reflector extends Mesh {
 
 		const textureMatrix = new Matrix4();
 		const virtualCamera = this.camera;
+		const crop = new Matrix4();
+		const corner = new Vector3();
+		const positions = geometry.getAttribute( 'position' );
 
 		const renderTarget = new WebGLRenderTarget( textureWidth, textureHeight, { samples: multisample, type: options.textureType || HalfFloatType } );
 
@@ -108,6 +111,43 @@ class Reflector extends Mesh {
 
 			virtualCamera.updateMatrixWorld();
 			virtualCamera.projectionMatrix.copy( camera.projectionMatrix );
+
+			// Give the visible part of this plane the full capture resolution.
+			// In a wide viewport a tall mirror can occupy a tiny fraction of the
+			// screen. Cropping the frustum also culls most of the unseen room.
+			let left = 1, right = -1, bottom = 1, top = -1;
+			for ( let i = 0; i < positions.count; i ++ ) {
+
+				corner.fromBufferAttribute( positions, i ).applyMatrix4( scope.matrixWorld )
+					.applyMatrix4( virtualCamera.matrixWorldInverse );
+				if ( corner.z >= - camera.near ) {
+
+					left = bottom = -1;
+					right = top = 1;
+					break;
+
+				}
+				corner.applyMatrix4( virtualCamera.projectionMatrix );
+				left = Math.min( left, corner.x );
+				right = Math.max( right, corner.x );
+				bottom = Math.min( bottom, corner.y );
+				top = Math.max( top, corner.y );
+
+			}
+			left = Math.max( -1, left - .004 );
+			right = Math.min( 1, right + .004 );
+			bottom = Math.max( -1, bottom - .004 );
+			top = Math.min( 1, top + .004 );
+			if ( right <= left || top <= bottom ) return;
+
+			const w = right - left, h = top - bottom;
+			crop.set(
+				2 / w, 0, 0, - ( right + left ) / w,
+				0, 2 / h, 0, - ( top + bottom ) / h,
+				0, 0, 1, 0,
+				0, 0, 0, 1
+			);
+			virtualCamera.projectionMatrix.premultiply( crop );
 
 			// Update the texture matrix
 			textureMatrix.set(

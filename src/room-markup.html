@@ -1,10 +1,65 @@
 <div class="room-loading" role="status" aria-live="polite">
   <div class="load-content">
-    <svg class="load-mark" viewBox="0 0 72 78" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M36 4 67 21.5 36 39 5 21.5Z M5 21.5v34L36 73l31-17.5v-34M36 39v34 M20.5 30v17l15.5 9 M51.5 30v17L36 56"/>
-    </svg>
+    <div class="load-model" aria-hidden="true">
+      <div class="model-shadow"></div>
+      <svg viewBox="0 0 260 200" fill="none" stroke-linejoin="round" stroke-linecap="round">
+        <defs>
+          <linearGradient id="timber" x2=".85" y2=".3">
+            <stop stop-color="#aa7046"/><stop offset=".46" stop-color="#d49862"/><stop offset="1" stop-color="#efb982"/>
+          </linearGradient>
+          <linearGradient id="wall" x2="1" y2=".72">
+            <stop stop-color="#f8dec0"/><stop offset="1" stop-color="#b99278"/>
+          </linearGradient>
+          <linearGradient id="wall-light" x2=".3" y2="1">
+            <stop stop-color="#b6c8c9"/><stop offset="1" stop-color="#73888d"/>
+          </linearGradient>
+          <linearGradient id="window" x2="0" y2="1">
+            <stop stop-color="#fef4d3"/><stop offset="1" stop-color="#fee1a6"/>
+          </linearGradient>
+        </defs>
+        <g class="slab">
+          <path d="m27 128 103 55 103-55v7l-103 55-103-55Z" fill="#936548"/>
+          <path d="m130 183 103-55v7l-103 55Z" fill="#684434"/>
+          <path d="m27 128 103-55 103 55-103 55Z" fill="url(#timber)"/>
+          <path d="m45 137 101-54m-85 63 101-54m-84 63 101-54m-85 62 101-54m-84 63 101-54" stroke="#9a694c" opacity=".55"/>
+          <path d="m62 130 61-33 66 35-61 33Z" fill="#e9d1ac"/>
+          <path d="m66 130 57-30 62 32-57 30Z" stroke="#ac886a" opacity=".7"/>
+        </g>
+        <g class="walls">
+          <path d="m27 128 103-55V12L27 67Z" fill="url(#wall)"/>
+          <path d="m130 73 103 55V67L130 12Z" fill="url(#wall-light)"/>
+          <path d="m27 67 103-55 103 55-5 3-98-52-98 52Z" fill="#f9ead4"/>
+          <path d="M27 67v61l5 2V70Z" fill="#d4b799"/>
+          <path d="M233 67v61l-5 2V70Z" fill="#e8d3bd"/>
+          <path d="m153 42 52 28v40l-52-28Z" fill="#48545a"/>
+          <path d="m155 46 47 25v35l-47-25Z" fill="url(#window)"/>
+          <path d="M178 58v37m-23-33 47 25" stroke="#82664f" stroke-width="2"/>
+          <path d="m153 82 52 28-7 4-52-28Z" fill="#e3c7a2"/>
+          <path d="m54 68 23-12v24L54 92Zm30-16 23-12v24L84 76Z" fill="#435158"/>
+          <path d="m56 69 19-10v20L56 89Zm30-16 19-10v20L86 73Z" fill="#f5dfbf"/>
+          <path d="m60 84 5-14 7 8Zm28-15 8-13 8 5Z" fill="#94a99d"/>
+          <circle cx="68" cy="68" r="2.7" fill="#c07e53"/>
+        </g>
+        <g class="furniture">
+          <path d="m52 115 66-35 28 16-66 35Z" fill="#a7bdc1"/>
+          <path d="m52 115 66-35V66L52 101Z" fill="#8aa9b4"/>
+          <path d="m52 115 28 16v13l-28-16Zm66-35 28 16V83l-28-17Z" fill="#5a7a86"/>
+          <path d="m80 131 66-35v13l-66 35Z" fill="#426473"/>
+          <path d="m52 101 28 15v15l-28-16Z" fill="#79939c"/>
+          <path d="m52 101 28 15 5-3-27-15Z" fill="#d0e0dd"/>
+          <path d="m85 98 26 16v13" stroke="#577985"/>
+          <path d="m117 76 25 14-6 8-25-14Z" fill="#eee3c6"/>
+          <path d="M132 129v12m29-9v12m-14-4v9" stroke="#534334" stroke-width="3"/>
+          <ellipse cx="147" cy="131" rx="21" ry="11" fill="#865839"/>
+          <ellipse cx="147" cy="128" rx="21" ry="11" fill="#ffe1b6"/>
+          <path d="m139 126 11-6 8 5-11 6Z" fill="#be714a"/>
+          <path d="M194 117h13l-2 13q-5 4-9 0Z" fill="#ece0c7"/>
+          <path d="M200 117q-15-2-14-15 12 1 14 15m1 0q9-20 17-15 0 12-17 15Zm-1-2q-11-21 1-27 8 12-1 27Z" fill="#597860"/>
+        </g>
+      </svg>
+    </div>
     <h1>Floor 1</h1>
-    <progress max="100" value="4" aria-label="Preparing the walkthrough"></progress>
+    <div class="load-track" role="progressbar" aria-label="Preparing the walkthrough" aria-valuemin="0" aria-valuemax="100" aria-valuenow="4"><div></div></div>
     <div class="load-line"><span data-status>Loading room files</span><output>4%</output></div>
     <button hidden type="button">Try again</button>
   </div>
@@ -52,7 +107,7 @@
       <select data-view-select aria-label="Room view">
         <optgroup label="Walkthrough">
           <option value="inside">Bedroom</option><option value="desk">Workspace</option>
-          <option value="storage">Bed &amp; wardrobe</option><option value="gallery">Sofa &amp; gallery</option>
+          <option value="storage">Bed &amp; wardrobe</option><option value="mirror">Mirror</option><option value="gallery">Sofa &amp; gallery</option>
           <option value="ceiling">Ceiling</option><option value="passage">Passage</option>
           <option value="stairs">Stairs</option><option value="wash">Bath &amp; shower</option>
           <option value="front">Front lounge</option><option value="balcony">Balcony</option>
@@ -68,6 +123,7 @@
       <button type="button" class="icon-button" data-light="night" aria-label="Evening" title="Evening"><svg class="icon" aria-hidden="true"><use href="#icon-moon"/></svg></button>
     </div>
     <div class="tools glass">
+    <button class="icon-button" type="button" data-person aria-pressed="false" aria-label="Third person (V)" title="Third person (V)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6" r="3.3"/><path d="M4.5 21v-2.5a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6V21Z"/></svg></button>
     <button class="icon-button" type="button" data-sound aria-pressed="true" aria-label="Turn sound off" title="Sound on"><svg class="icon" aria-hidden="true"><use href="#icon-sound"/></svg></button>
     <details class="room-options">
       <summary class="icon-button" aria-label="Room settings" title="Room settings"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg></summary>
@@ -98,6 +154,10 @@
     </details>
     <button class="icon-button" type="button" data-fullscreen aria-label="Enter fullscreen" title="Enter fullscreen"><svg class="icon" aria-hidden="true"><use href="#icon-expand"/></svg></button>
     </div>
+  </div>
+  <div class="pose-tools glass" hidden>
+    <button type="button" data-stand>Stand up</button>
+    <button type="button" data-seat-tv><svg class="icon" aria-hidden="true"><use href="#icon-power"/></svg> TV</button>
   </div>
   <div class="walk-hint glass">
     <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> Move

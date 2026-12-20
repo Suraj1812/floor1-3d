@@ -116,12 +116,16 @@ window.buildFloorExtension = function (T, model, {box,cylinder,sphere,tube,mat,p
   for(let i=0;i<8;i++){
     const h=(i+1)*.5625;
     for(const [x,base,z,edge] of [[.1,0,8.7+i*.6,-1],[4.1,4.5,12.9-i*.6,1]]){
-      box(2.9,h-.07,.6,x,base+(h-.07)/2,z,stone,extension);
+      // Open, sloping soffit above the return flight leaves real headroom.
+      const riserHeight=base?.72:h-.07;
+      box(2.9,riserHeight,.6,x,base+h-.07-riserHeight/2,z,base?plaster:stone,extension);
       box(2.94,.07,.65,x,base+h-.035,z+.025*edge,stairStone,extension,.014);
       for(const offset of [.2,.24])box(2.79,.005,.01,x,base+h,z+offset*edge,rail,extension);
     }
   }
   box(7,.25,1.15,2.1,4.4,13.55,stairStone,extension);
+  const soffit=box(2.91,.36,6.59,4.1,6.28,10.8,plaster,extension);
+  soffit.rotation.x=Math.atan2(4.5,4.8);
   for(let i=0;i<9;i++){
     const z=8.4+i*.6;
     for(const [x,h] of [[1.48,i*.5625],[2.72,9-i*.5625]]){
@@ -198,8 +202,8 @@ window.buildFloorExtension = function (T, model, {box,cylinder,sphere,tube,mat,p
   box(2.2,1.7,.14,-.05,7.95,17.2,plaster,envelope);
   const wcDoor=new T.Group();wcDoor.position.set(-1.15,0,17.2);wcDoor.rotation.y=-1.45;extension.add(wcDoor);
   box(2.15,6.94,.1,1.075,3.56,0,oak,wcDoor,.014);hardware(wcDoor,2.15,.1);
-  for(const x of [-1.2,1.1])box(.1,7.1,.2,x,3.55,17.2,teak,envelope,.01);
-  box(2.4,.1,.2,-.05,7.06,17.2,teak,envelope,.01);
+  for(const x of [-1.2,1.1])box(.116,7.1,.226,x-.003,3.55,17.2,teak,envelope,.01);
+  box(2.4,.1,.226,-.05,7.065,17.2,teak,envelope,.01);
   // Continuous ceramic walls roll over the lip and down into the bowl.
   const wcParts=[turn([
     [0,.076],[.37,.076],[.41,.09],[.42,.15],[.395,.25],[.37,.54],[.39,.68],
@@ -469,36 +473,105 @@ window.buildFloorExtension = function (T, model, {box,cylinder,sphere,tube,mat,p
     box(.65,.06,.13,.5,.025,0,fanTrim,bladePivot,.012);
   }
   // Simple empty balcony with flooring and a continuous guardrail.
-  const deck=tile.clone(),deckMap=floorMap.clone();deckMap.repeat.set(6,2);deck.map=deckMap;deck.bumpMap=deckMap;deck.color.set('#b7b4a8');deck.roughness=.86;
+  const deck=tile.clone(),deckMap=floorMap.clone();deckMap.repeat.set(2,2/3);deck.map=deckMap;deck.bumpMap=deckMap;deck.color.set('#b7b4a8');deck.roughness=.86;
   box(12,.08,4,0,.04,34.2,deck,extension);
   for(let x=-6;x<=6;x+=2)box(.012,.006,4,x,.085,34.2,grout,extension);
   for(const z of [32.2,34.2,36.2])box(12,.006,.012,0,.085,z,grout,extension);
-  for(const x of [-6,6]){box(.055,.09,4,x,3.3,34.2,rail,extension);for(let z=32.2;z<36.3;z+=.5)cylinder(.025,3.3,x,1.65,z,rail,extension);}
-  box(12,.09,.055,0,3.3,36.2,rail,extension);for(let x=-6;x<=6;x+=.5)cylinder(.025,3.3,x,1.65,36.2,rail,extension);
+  for(const x of [-5.9,5.9]){
+    box(.127,.1,3.8,x,3.3,34.2,rail,extension,.024);
+    box(.063,.067,3.8,x,.28,34.2,rail,extension);
+    for(let i=1;i<12;i++)rod([x,.29,32.3+i*.315],[x,3.28,32.3+i*.315],.019,rail);
+  }
+  box(11.94,.1,.127,0,3.3,36.1,rail,extension,.024);
+  box(11.8,.067,.063,0,.28,36.1,rail,extension);
+  for(let i=0;i<=36;i++){
+    const x=(i/36-.5)*11.8;
+    if(i%9)rod([x,.29,36.1],[x,3.28,36.1],.019,rail);
+    else{
+      box(.099,3.2,.099,x,1.68,36.1,rail,extension,.009);
+      box(.21,.059,.21,x,.11,36.1,rail,extension,.01);
+      box(.11,.041,.11,x,3.22,36.1,chrome,extension);
+    }
+  }
 
   // A restrained neighboring roofscape replaces the blank exterior in front views.
   // It is hidden in the finished bedroom and in the floor-plan view.
   const outdoors=new T.Group();extension.add(outdoors);
-  const skyCanvas=document.createElement('canvas');skyCanvas.width=32;skyCanvas.height=512;const skyPaint=skyCanvas.getContext('2d');
-  const skyGradient=skyPaint.createLinearGradient(0,0,0,512);skyGradient.addColorStop(0,'#9ab9cb');skyGradient.addColorStop(.5,'#cbd4d1');skyGradient.addColorStop(1,'#e6dfcf');skyPaint.fillStyle=skyGradient;skyPaint.fillRect(0,0,32,512);
-  const skyTexture=new T.CanvasTexture(skyCanvas);skyTexture.colorSpace=T.SRGBColorSpace;
-  const skyMaterial=new T.MeshBasicMaterial({map:skyTexture,side:T.DoubleSide});
-  box(160,80,.1,0,17,76,skyMaterial,outdoors).castShadow=false;
-  const road=mat('#9d998e',.98);box(100,.15,100,0,-10.8,35,road,outdoors);
-  for(const [x,z,w,h,color] of [[-19,48,13,15,'#cec4ac'],[0,57,17,12,'#d1cdc1'],[20,49,14,17,'#b5bdb6']]){
+  function skyMap(){
+    const w=mobile?512:1024,h=w/2,c=document.createElement('canvas');c.width=w;c.height=h;
+    const q=c.getContext('2d'),gradient=q.createLinearGradient(0,0,0,h);
+    gradient.addColorStop(0,'#5481b0');gradient.addColorStop(.36,'#8ab6db');
+    gradient.addColorStop(.495,'#f0e5d2');gradient.addColorStop(.6,'#b6b5ae');
+    q.fillStyle=gradient;q.fillRect(0,0,w,h);
+    // Bake a soft, horizontally seamless band of clouds into the dome once.
+    const noise=Float32Array.from({length:128*64},random);
+    const smooth=t=>t*t*(3-2*t);
+    function layer(x,y,size){
+      const u=x*size,v=y*size,i=Math.floor(u),j=Math.floor(v);
+      const a=i&(size-1),b=(i+1)&(size-1),lo=(j&63)*128,hi=((j+1)&63)*128;
+      const dx=smooth(u-i),dy=smooth(v-j);
+      return (noise[a+lo]*(1-dx)+noise[b+lo]*dx)*(1-dy)+(noise[a+hi]*(1-dx)+noise[b+hi]*dx)*dy;
+    }
+    const pixels=q.getImageData(0,0,w,h/2);
+    for(let y=0;y<h/2;y++)for(let x=0;x<w;x++){
+      const u=x/w,v=y/h,k=4*(x+y*w);
+      const cloud=.52*layer(u,v,8)+.26*layer(u,v,16)+.13*layer(u,v,32)+.065*layer(u,v,64)+.032*layer(u,v,128);
+      const alpha=smooth(T.MathUtils.clamp((cloud-.49)*3.2,0,1))*.84*Math.sin(v*Math.PI*2);
+      for(let i=k;i<k+3;i++)pixels.data[i]+=(253-pixels.data[i])*alpha;
+    }
+    q.putImageData(pixels,0,0);
+    const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;return map;
+  }
+  const skyMaterial=new T.MeshBasicMaterial({map:skyMap(),side:T.BackSide,depthWrite:false});
+  const sky=new T.Mesh(new T.SphereGeometry(150,32,20),skyMaterial);
+  sky.position.set(0,1,28);sky.userData.noPick=true;sky.renderOrder=20;outdoors.add(sky);
+  const road=mat('#9d998e',.98);road.map=graniteMap.clone();road.map.repeat.set(28,28);
+  box(190,.15,150,0,-10.8,35,road,outdoors);
+  for(const z of [38,49.8]){
+    box(100,.37,3.5,0,-10.55,z,plaster,outdoors);
+    const edge=z===38?1.75:-1.75;
+    for(let i=-16;i<=16;i++)box(2.985,.43,.45,i*3,-10.54,z+edge,stone,outdoors);
+  }
+  const paneLight=mat('#657273',.24);paneLight.emissive.set('#ffd39b');
+  const paneShade=mat('#354549',.25);
+  for(const [x,z,w,h,color] of [[-19,57,14,19.8,'#cec4ac'],[0,58,16.6,11.7,'#d1cdc1'],[20,56,15,18.5,'#b5bdb6']]){
     const facade=plaster.clone();facade.color.set(color);box(w,h,12,x,-10.6+h/2,z,facade,outdoors);
     const top=-10.6+h;box(w+.4,.25,12.4,x,top,z,stone,outdoors);
     for(const dx of [-w/2,w/2])box(.22,2.1,12,x+dx,top+1.1,z,facade,outdoors);
     box(w,2.1,.22,x,top+1.1,z-6,facade,outdoors);
-    cylinder(1.25,2.8,x+2,top+1.5,z+1,dark,outdoors);cylinder(1.3,.1,x+2,top+2.93,z+1,dark,outdoors);
-    for(let wx=x-w/2+2;wx<x+w/2-1;wx+=4)for(let y=-7.7;y<top-2;y+=5){
-      box(2.3,2.8,.08,wx,y,z-6.05,dark,outdoors);box(2.6,.1,.65,wx,y+1.5,z-6.25,stone,outdoors);
-      for(const dx of [-.65,0,.65])box(.025,2.7,.035,wx+dx,y,z-6.12,metal,outdoors);
+    box(w+.26,.136,.44,x,top+2.21,z-6,cream,outdoors);
+    const tankX=x+(x>0?-3.7:3.7);
+    turn([[0,.1],[1.13,.1],[1.26,.25],[1.26,2.98],[1.2,3.12],[.66,3.4],[.6,3.56],[0,3.56]],tankX,top,z+1,dark,outdoors);
+    for(const y of [.8,1.46,2.12,2.78])cylinder(1.305,.088,tankX,top+y,z+1,dark,outdoors);
+    rod([x+w/2-.23,top+1.12,z-6.21],[x+w/2-.23,-10.42,z-6.21],.085,cream,outdoors);
+    for(let j=0;j<Math.floor(h/9);j++){
+      const y=-5.35+j*9;
+      if(j)box(w+.31,.26,12.75,x,y-4.46,z-.11,cream,outdoors);
+      for(const dx of [-.313,0,.313]){
+        const wx=x+dx*w;
+        box(3.31,4.56,.18,wx,y,z-6.04,dark,outdoors);
+        for(const side of [-1,1]){
+          box(1.48,4.23,.036,wx+side*.78,y,z-6.145,random()>.45?paneShade:paneLight,outdoors);
+          box(.072,4.43,.082,wx+side*1.59,y,z-6.182,cream,outdoors);
+        }
+        box(3.67,.15,1,wx,y+2.33,z-6.43,cream,outdoors);
+        box(3.47,.16,.53,wx,y-2.24,z-6.24,stone,outdoors);
+        for(const py of [-.9,.95])box(3.22,.056,.046,wx,y+py,z-6.21,metal,outdoors);
+      }
     }
+  }
+  // A staggered second row brings perspective to the space between nearby houses.
+  const skyline=mat('#b4bdbb',.9);
+  for(let i=-5;i<=5;i++){
+    const h=10+random()*15,w=13+random()*6,x=i*15,z=77+random()*10;
+    box(w,h,15,x,-10.58+h/2,z,skyline,outdoors);
+    box(w+.44,.22,15.3,x,h-10.58,z,cream,outdoors);
+    box(w*.32,4,7,x+3,h-8.58,z,skyline,outdoors);
+    for(const dx of [-.3,0,.3])box(2.85,3.93,.2,x+dx*w,h-15.91,z-7.46,random()>.66?paneLight:paneShade,outdoors);
   }
   const lights=[];
   for(const z of [10,17,25,30]){const light=new T.PointLight('#fff0dd',8,13,2);light.position.set(-2,7.4,z);extension.add(light);lights.push(light);}
-  let frontLightsOn=true,frontLevel=1;const skyNight=new T.Color('#5d6684'),skyDusk=new T.Color('#f2a77e');
+  let frontLightsOn=true,frontLevel=1;const skyNight=new T.Color('#34446a'),skyDusk=new T.Color('#f2a77e');
   const frontLights=lights.filter(light=>light.position.z>20);
   const toWorld=(x,y,z)=>{extension.updateWorldMatrix(true,false);return extension.localToWorld(new T.Vector3(x,y,z));};
   const switchPlates=[[-1.9,4.1,20.35],[-2,4.1,31.94]].map(([x,y,z])=>toWorld(x,y,z));
@@ -529,7 +602,19 @@ window.buildFloorExtension = function (T, model, {box,cylinder,sphere,tube,mat,p
     }
     return moving;
   }
-  return {tvSurface,wcDoor,balconyDoor,toWorld,switchPlates,frontFan,wcParts,showerParts,basinParts,frontSofaParts,plateMeshes,seatPivot,lidPivot,animateFixtures,
+  return {
+    async warmVideo(){
+      if(tvVideo.readyState>=2||tvVideo.error)return;
+      await new Promise(resolve=>{
+        const done=()=>{
+          clearTimeout(timer);tvVideo.removeEventListener('loadeddata',done);
+          tvVideo.removeEventListener('error',done);resolve();
+        };
+        const timer=setTimeout(done,3500);
+        tvVideo.addEventListener('loadeddata',done);tvVideo.addEventListener('error',done);
+      });
+    },
+    tvSurface,wcDoor,balconyDoor,toWorld,switchPlates,frontFan,wcParts,showerParts,basinParts,frontSofaParts,plateMeshes,seatPivot,lidPivot,animateFixtures,
     flush(){if(flushTime>=0)return false;flushTime=0;return true;},isFlushing(){return flushTime>=0;},
     setShower(on){showerOn=!!on;if(showerOn)showerWater.visible=true;},showerOn(){return showerOn;},
     setTap(on){tapOn=!!on;tapStream.visible=tapOn;},
@@ -551,7 +636,8 @@ window.buildFloorExtension = function (T, model, {box,cylinder,sphere,tube,mat,p
     update(interior,night,cameraZ){
       tvInRoom=interior&&cameraZ>20.2&&cameraZ<32.25;syncTv();
       outdoors.visible=interior&&cameraZ>20.3;
-      skyMaterial.color.set('#ffffff').lerp(skyNight,night).lerp(skyDusk,Math.sin(night*Math.PI)*.7);
+      skyMaterial.color.setScalar(1.65).lerp(skyNight,night).lerp(skyDusk,Math.sin(night*Math.PI)*.7);
+      paneLight.emissiveIntensity=.018+night*.98;
       roofs.visible=interior;envelope.visible=interior;lowWalls.visible=!interior;
       for(const light of lights)light.intensity=(frontLights.includes(light)?frontLevel:1)*(6+11*night);
       warmLight.emissiveIntensity=frontLevel*(.3+1.1*night);

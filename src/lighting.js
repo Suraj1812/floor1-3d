@@ -54,7 +54,7 @@ window.createRoomLighting = function (T, model, renderer, mobile, excluded) {
       float b=textureLod(occupancy,coord+stepDir*3.65,2.0).r;
       float c=textureLod(occupancy,coord+stepDir*7.3,3.0).r;
       float d=textureLod(occupancy,coord+stepDir*14.6,4.0).r;
-      return exp(-max(0.,.94*a+1.1*b+1.55*c+1.7*d-.085));
+      return exp(-max(0.,.76*a+.83*b+1.05*c+1.15*d-.068));
       `:'return 1.;'}
     }
     float windowLight(vec3 dir, vec3 n) {
@@ -64,7 +64,7 @@ window.createRoomLighting = function (T, model, renderer, mobile, excluded) {
       vec3 light=vec3(0.);
       if(p.z<=6.2 && abs(p.x)<6.2 && p.z> -6.2){
         float sky=windowLight(vec3(2.85,5.05,6.6)-p,n);
-        light+=mix(vec3(.05,.09,.17),vec3(1.04,1.17,1.35),roomLight.x)*sky*roomLight.y;
+        light+=mix(vec3(.05,.09,.17),vec3(1.25,1.45,1.77),roomLight.x)*sky*roomLight.y;
         float wall=6.-max(abs(p.x),abs(p.z));
         float edge=abs(wall-.43);
         float drop=abs(p.y-7.89);

@@ -1,54 +1,33 @@
 /* Rendering utilities for the room. Scene coordinates are in feet. */
-window.createRoomRendering = function (T, renderer, mobile) {
+window.createRoomRendering = function (T, renderer, mobile, surfaces) {
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
-  // Seamless value noise. Adjacent octaves share a small random lattice.
-  const lattice = new Float32Array(256 * 256);
-  let seed = 4123;
-  for (let i=0; i<lattice.length; i++) {
-    seed = (seed * 16807) % 2147483647;
-    lattice[i] = 2 * seed / 2147483647 - 1;
-  }
-  function noise(u, v, width, height=width) {
-    const x=u*width, y=v*height, i=Math.floor(x), j=Math.floor(y);
-    const a=i & (width-1), b=(i+1) & (width-1);
-    const c=(j & (height-1))*256, d=((j+1) & (height-1))*256;
-    const dx=x-i, dy=y-j, s=dx*dx*(3-2*dx), t=dy*dy*(3-2*dy);
-    return (lattice[a+c]*(1-s)+lattice[b+c]*s)*(1-t)+(lattice[a+d]*(1-s)+lattice[b+d]*s)*t;
-  }
+  // Preserve the design palette. Sample the photographed grain at its native
+  // resolution and use its luminance for color variation and surface relief.
   function texture(kind, size=mobile?512:1024) {
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=size;
-    const ctx=canvas.getContext('2d'), pixels=ctx.createImageData(size,size);
-    for(let y=0,i=0;y<size;y++)for(let x=0;x<size;x++){
-      const u=x/size,v=y/size;
-      const fine=lattice[((x + y*71) ^ (y*257+x*13)) & 65535];
-      let r,g,b;
-      if(kind==='wood'){
-        // Flat-sawn grain, with gently wandering latewood lines and pores.
-        const warp=noise(u,v,4,2)*.027+noise(u,v,16,4)*.003;
-        const a=u+warp, bands=noise(a,v,16,2);
-        const ring=a*45+bands*1.9+noise(a,v,32,8)*.18;
-        const latewood=Math.pow(.5+.5*Math.sin(ring*6.2831853),9);
-        const fibre=noise(a,v,256,16);
-        const grain=12*bands+9*noise(a,v,64,4)+9*fibre-12*latewood+5*fine;
-        const pore=fibre<-.53?Math.max(0,-fibre-.53)*56:0;
-        r=183+grain-pore;g=137+grain*1.1-pore;b=90+grain*.88-pore;
-      }else if(kind==='stone'){
-        const a=u+.055*noise(u,v,4)+.014*noise(u,v,16)+.004*noise(u,v,64);
-        const b1=v+.075*noise(a,v,8);
-        const vein=Math.abs(noise(a,b1,4,8)+noise(a,v,64)*.052);
-        const cloud=7*noise(u,v,4)+4*noise(a,b1,16)+3*noise(a,v,64)+1.8*fine;
-        const value=cloud-11*Math.max(0,1-vein*26)-5*Math.max(0,1-vein*7);
-        r=215+value;g=202+value;b=183+value;
-      }else if(kind==='cloth'){
-        const warp=(x%4<2?1:-1)*(y%4<2?1:-1);
-        const value=fine*11+warp*10+noise(u,v,16,256)*9+noise(u,v,256,16)*7;
-        r=201+value;g=198+value;b=187+value;
-      }else{
-        r=g=b=226+noise(u,v,8)*4+noise(u,v,64)*3+noise(u,v,256)*5+fine*10;
-      }
-      pixels.data[i++]=r;pixels.data[i++]=g;pixels.data[i++]=b;pixels.data[i++]=255;
+    const ctx=canvas.getContext('2d');
+    const source=surfaces[kind];
+    if(kind==='stone'){
+      // Nine distinct tiles from the scan, fitted to the model's 2 ft grid.
+      const samples=[[23,1,322,205],[356,2,300,205],[670,2,351,205],
+        [68,220,252,228],[335,220,362,228],[716,220,300,228],
+        [5,463,314,228],[336,463,258,228],[613,463,312,228]];
+      samples.forEach(([x,y,w,h],i)=>ctx.drawImage(source,x,y,w,h,Math.floor(i%3*size/3),Math.floor(i/3)*Math.floor(size/3),Math.ceil(size/3)+1,Math.ceil(size/3)+1));
+    }else if(source)ctx.drawImage(source,0,0,size,size);
+    const pixels=ctx.getImageData(0,0,size,size);
+    const [r,g,b,contrast]=({wood:[183,137,90,.91],stone:[215,202,183,.77],plaster:[238,238,238,1.65],cloth:[201,198,187,1]})[kind];
+    let mean=0,seed=149;
+    const data=pixels.data;
+    for(let i=1;i<data.length;i+=4)mean+=data[i];
+    mean/=size*size;
+    for(let y=0,i=0;y<size;y++)for(let x=0;x<size;x++,i+=4){
+      seed=seed*16807%2147483647;
+      const noise=seed/2147483647-.5;
+      const grain=source?(data[i+1]-mean)*contrast+noise*5:
+        noise*27+((x%4<2)===(y%4<2)?10:-10)+3*Math.sin(x*1.35);
+      data[i]=r+grain;data[i+1]=g+grain;data[i+2]=b+grain;data[i+3]=255;
     }
     ctx.putImageData(pixels,0,0);
     const map=new T.CanvasTexture(canvas);
