@@ -1,6 +1,20 @@
-<div id="room-three-view">
+<div class="room-loading" role="status" aria-live="polite">
+  <div class="load-content">
+    <svg class="load-mark" viewBox="0 0 72 78" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M36 4 67 21.5 36 39 5 21.5Z M5 21.5v34L36 73l31-17.5v-34M36 39v34 M20.5 30v17l15.5 9 M51.5 30v17L36 56"/>
+    </svg>
+    <h1>Floor 1</h1>
+    <progress max="100" value="4" aria-label="Preparing the walkthrough"></progress>
+    <div class="load-line"><span data-status>Loading room files</span><output>4%</output></div>
+    <button hidden type="button">Try again</button>
+  </div>
+</div>
+<div id="room-three-view" inert>
   <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
-    <symbol id="icon-view" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M8 5V3m8 2V3M3 10h18M9 10v9"/></symbol>
+    <symbol id="icon-view" viewBox="0 0 24 24"><path d="m12 1.8 9.3 5.1L12 12 2.7 6.9zM2.7 6.9v10.2l9.3 5.1 9.3-5.1V6.9M12 12v10.2M7.35 9.45v5.1L12 17.1l4.65-2.55v-5.1"/></symbol>
+    <symbol id="icon-expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+    <symbol id="icon-shrink" viewBox="0 0 24 24"><path d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/></symbol>
+    <symbol id="icon-mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></symbol>
     <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
     <symbol id="icon-left" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"/></symbol>
     <symbol id="icon-right" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 8m1-14v6h-6"/></symbol>
@@ -31,28 +45,45 @@
       <button class="move-button move-right" type="button" data-move="right" aria-label="Move right" title="Move right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
     </div>
   </div>
-  <div class="room-toolbar" role="group" aria-label="Room controls" hidden>
-    <div class="view-field select-field">
-      <svg class="icon field-icon" aria-hidden="true"><use href="#icon-view"/></svg>
-      <select data-view-select aria-label="Room view"><option value="inside">Back room · start</option><option value="front">Front room</option><option value="stairs">Stairs</option><option value="wash">Toilet &amp; shower</option><option value="balcony">Balcony</option><option value="room">Whole floor</option><option value="storage">Bed &amp; storage</option><option value="gallery">Sofa &amp; anime</option><option value="ceiling">Ceiling</option><option value="top">Top view</option></select>
+  <div class="view-field glass">
+    <svg class="icon logo" aria-hidden="true"><use href="#icon-view"/></svg><strong>Floor 1</strong>
+    <span class="divider"></span>
+    <div class="select-field">
+      <select data-view-select aria-label="Room view">
+        <optgroup label="Walkthrough">
+          <option value="inside">Bedroom</option><option value="desk">Workspace</option>
+          <option value="storage">Bed &amp; wardrobe</option><option value="gallery">Sofa &amp; gallery</option>
+          <option value="ceiling">Ceiling</option><option value="passage">Passage</option>
+          <option value="stairs">Stairs</option><option value="wash">Bath &amp; shower</option>
+          <option value="front">Front lounge</option><option value="balcony">Balcony</option>
+        </optgroup>
+        <optgroup label="Overview"><option value="room">Whole floor</option><option value="top">Floor plan</option></optgroup>
+      </select>
       <svg class="icon select-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </div>
-    <div class="dock-group rotate-controls" role="group" aria-label="Rotate">
-      <button class="icon-button" type="button" data-turn="-1" aria-label="Rotate room left" title="Rotate left"><svg class="icon" aria-hidden="true"><use href="#icon-left"/></svg></button>
-      <button class="icon-button" type="button" data-turn="1" aria-label="Rotate room right" title="Rotate right"><svg class="icon" aria-hidden="true"><use href="#icon-right"/></svg></button>
+  </div>
+  <div class="room-toolbar" role="group" aria-label="Room controls">
+    <div class="day-controls glass" role="group" aria-label="Time of day">
+      <button type="button" class="icon-button" data-light="day" aria-label="Daylight" title="Daylight"><svg class="icon" aria-hidden="true"><use href="#icon-sun"/></svg></button>
+      <button type="button" class="icon-button" data-light="night" aria-label="Evening" title="Evening"><svg class="icon" aria-hidden="true"><use href="#icon-moon"/></svg></button>
     </div>
-    <div class="dock-group zoom-controls" role="group" aria-label="Zoom">
-      <button class="icon-button" type="button" data-zoom-step="-1" aria-label="Zoom out" title="Zoom out"><svg class="icon" aria-hidden="true"><use href="#icon-minus"/></svg></button>
-      <button class="icon-button" type="button" data-zoom-step="1" aria-label="Zoom in" title="Zoom in"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg></button>
-    </div>
-    <div class="dock-group toggle-controls" role="group" aria-label="Sound and fans">
-      <button class="icon-button" type="button" data-sound aria-pressed="true" aria-label="Turn sound off" title="Sound on"><svg class="icon" aria-hidden="true"><use href="#icon-sound"/></svg></button>
-      <button class="icon-button" type="button" data-fan aria-pressed="true" aria-label="Turn fan off" title="Fan on"><svg class="icon" aria-hidden="true"><use href="#icon-fan"/></svg></button>
-    </div>
+    <div class="tools glass">
+    <button class="icon-button" type="button" data-sound aria-pressed="true" aria-label="Turn sound off" title="Sound on"><svg class="icon" aria-hidden="true"><use href="#icon-sound"/></svg></button>
     <details class="room-options">
       <summary class="icon-button" aria-label="Room settings" title="Room settings"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg></summary>
-      <div class="options-panel">
-        <fieldset class="circuit-controls"><legend>Switchboard</legend>
+      <div class="options-panel glass">
+        <div class="settings-title">Room settings</div>
+        <div class="adjust-row">
+          <button class="icon-button" type="button" data-turn="-1" aria-label="Rotate left" title="Rotate left"><svg class="icon"><use href="#icon-left"/></svg></button>
+          <button class="icon-button" type="button" data-turn="1" aria-label="Rotate right" title="Rotate right"><svg class="icon"><use href="#icon-right"/></svg></button>
+          <span class="divider"></span>
+          <button class="icon-button" type="button" data-zoom-step="1" aria-label="Zoom in" title="Zoom in"><svg class="icon"><use href="#icon-plus"/></svg></button>
+          <button class="icon-button" type="button" data-zoom-step="-1" aria-label="Zoom out" title="Zoom out"><svg class="icon"><use href="#icon-minus"/></svg></button>
+          <span class="divider"></span>
+          <button class="icon-button" type="button" data-fan aria-pressed="true" aria-label="Turn fans off" title="Fans on"><svg class="icon"><use href="#icon-fan"/></svg></button>
+        </div>
+        <fieldset class="circuit-controls"><legend>Lighting &amp; power</legend>
+          <label><input type="checkbox" data-auto /> Auto day &amp; night</label>
           <label><input type="checkbox" data-circuit="cove" aria-label="Cove lighting" checked /> Cove lighting</label>
           <label><input type="checkbox" data-circuit="desk" aria-label="Desk power" checked /> Desk power</label>
         </fieldset>
@@ -65,6 +96,15 @@
         <input id="tv-tilt" data-tv-tilt aria-label="TV screen tilt" type="range" min="0" max="25" value="12" step="1" />
       </div>
     </details>
+    <button class="icon-button" type="button" data-fullscreen aria-label="Enter fullscreen" title="Enter fullscreen"><svg class="icon" aria-hidden="true"><use href="#icon-expand"/></svg></button>
+    </div>
+  </div>
+  <div class="walk-hint glass">
+    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> Move
+    <span class="divider"></span>
+    <svg class="icon" aria-hidden="true"><use href="#icon-mouse"/></svg> Drag to look
+    <span class="divider"></span>
+    <kbd>E</kbd> Interact
   </div>
   <div class="interact-prompt" data-interact-prompt hidden>
     <span class="interact-ping" aria-hidden="true"></span>

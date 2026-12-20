@@ -193,30 +193,57 @@
     box(.31,.028,.6,1.04,1.725,5.03,graphite,bedside,.013);
     box(.275,.006,.52,1.04,1.743,5.03,mat('#19292e',.25),bedside,.002);
     tube([[.9,2.02,5.8],[.89,1.84,5.64],[.85,1.72,5.37],[1.04,1.745,5.31]],.008,cream,bedside);
-    // Procedural PU-leather grain and a diamond-quilted insert, with a soft satin clearcoat.
-    function chairSurface(kind){
-      const size=mobileRendering?256:512,c=document.createElement('canvas');c.width=c.height=size;const q=c.getContext('2d');
-      q.fillStyle='#808080';q.fillRect(0,0,size,size);
-      if(kind==='grain'){for(let i=0;i<size*size/9;i++){const v=110+rand()*40|0;q.fillStyle=`rgb(${v},${v},${v})`;const r=.6+rand()*1.6;q.beginPath();q.arc(rand()*size,rand()*size,r,0,7);q.fill();}
-        for(let i=0;i<size/2;i++){q.strokeStyle=`rgba(60,60,60,${.05+rand()*.08})`;q.lineWidth=.5;q.beginPath();let x=rand()*size,y=rand()*size;q.moveTo(x,y);for(let k=0;k<6;k++){x+=rand()*14-7;y+=rand()*14-7;q.lineTo(x,y);}q.stroke();}}
-      else{const step=size/8;q.strokeStyle='#3a3a3a';q.lineWidth=size/90;for(let k=-8;k<=16;k++){q.beginPath();q.moveTo(k*step,0);q.lineTo(k*step+size,size);q.stroke();q.beginPath();q.moveTo(k*step,size);q.lineTo(k*step+size,0);q.stroke();}
-        q.fillStyle='rgba(200,200,200,.22)';for(let x=0;x<8;x++)for(let y=0;y<8;y++){q.beginPath();q.arc((x+.5)*step,(y+.5)*step*1,step*.25,0,7);q.fill();}}
-      const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;
+    // PU grain and pressed diamond quilting. Height and roughness vary together.
+    function chairSurface(quilted){
+      const size=mobileRendering?256:512,c=document.createElement('canvas');c.width=c.height=size;
+      const q=c.getContext('2d'),pixels=q.createImageData(size,size);
+      let seed=702;
+      for(let i=0;i<size*size;i++){
+        seed=seed*16807%2147483647;
+        const x=i%size,y=Math.floor(i/size),step=4*Math.PI/size;
+        const lift=Math.abs(Math.sin((x+y)*step)*Math.sin((x-y)*step));
+        const value=(quilted?82+140*Math.sqrt(lift):183)+48*(seed/2147483647-.5);
+        pixels.data[4*i]=pixels.data[4*i+1]=pixels.data[4*i+2]=value;
+        pixels.data[4*i+3]=255;
+      }
+      q.putImageData(pixels,0,0);
+      const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t;
     }
-    const leatherGrain=chairSurface('grain'),quilt=chairSurface('quilt');leatherGrain.repeat.set(3,3);quilt.repeat.set(2,3);
-    const leather=(color,clearcoat=.35)=>new T.MeshPhysicalMaterial({color,roughness:.55,roughnessMap:leatherGrain,bumpMap:leatherGrain,bumpScale:.006,clearcoat,clearcoatRoughness:.45,sheen:.4,sheenColor:new T.Color('#6b6f74'),sheenRoughness:.6});
-    const chairLeather=leather('#1c2124'),chairAccent=leather('#7a2a33',.4),chairStitch=mat('#b88c8f',.9);
-    const chairInsert=new T.MeshPhysicalMaterial({color:'#2b3236',roughness:.85,bumpMap:quilt,bumpScale:.02,sheen:.6,sheenColor:new T.Color('#55606a'),sheenRoughness:.8});
-    const aluminium=new T.MeshPhysicalMaterial({color:'#c9ccce',metalness:1,roughness:.22,clearcoat:.4,clearcoatRoughness:.15});
-    // Work desk: 5 by 2.5 ft, right wall at the back.
-    box(2.5,.17,5,4.7,2.5,-3.45,oak,model,.05);
-    for(const z of [-5.65,-1.25])for(const x of [3.65,5.75])box(.12,2.45,.12,x,1.22,z,oakEdge);
-    box(.85,1.15,1.15,5.25,1.87,-1.75,oak,model,.03);
-    for(const y of [1.55,1.95,2.3])box(.34,.025,.04,5.25,y,-1.16,metal);
+    const leatherGrain=chairSurface(false),quilt=chairSurface(true);
+    const leather=color=>new T.MeshStandardMaterial({color,roughness:.68,roughnessMap:leatherGrain,bumpMap:leatherGrain,bumpScale:.003});
+    const chairLeather=leather('#202123'),chairAccent=leather('#802835');
+    const chairInsert=new T.MeshStandardMaterial({color:'#45484a',map:quilt,roughness:.76,bumpMap:quilt,bumpScale:.023});
+    const aluminium=new T.MeshStandardMaterial({color:'#ced2d3',metalness:.86,roughness:.32});
+    const deskBlack=mat('#111417',.58),deskRubber=mat('#25282a',.88);
+    // Five-foot oak desk. The edge band, stretcher and drawer pulls catch glancing light.
+    box(2.5,.145,5,4.7,2.5125,-3.45,oak,model,.021);
+    box(2.465,.03,4.965,4.7,2.433,-3.45,oakEdge,model,.009);
+    for(const z of [-5.65,-1.25]){
+      for(const x of [3.65,5.75]){
+        box(.14,2.32,.14,x,1.262,z,oakEdge,model,.012);
+        box(.125,.083,.125,x,.067,z,deskRubber,model,.009);
+      }
+      box(2.07,.19,.108,4.7,2.33,z,oakEdge,model,.009);
+    }
+    box(.1,.18,4.4,5.75,2.32,-3.45,oakEdge,model,.01);
+    box(.94,1.115,1.1,5.2,1.86,-1.78,oak,model,.025);
+    box(.04,1.065,1.05,4.727,1.86,-1.78,deskBlack);
+    for(const y of [1.51,1.86,2.21]){
+      box(.06,.335,1.032,4.685,y,-1.78,oak,model,.009);
+      for(const z of [-1.96,-1.6])box(.05,.026,.024,4.634,y+.043,z,metal);
+      box(.023,.03,.42,4.602,y+.043,-1.78,aluminium,model,.006);
+    }
+    // Short-range occlusion under desk accessories also works on GPUs without SSAO.
+    for(const [x,z,w,d,y] of [[5.31,-4.05,.94,1.12],[3.95,-5.5,.72,.72],[5.55,-5.68,.79,.72],
+      [5.55,-2.51,.79,.72],[4.85,-1.73,1.12,1.44],[4.2,-3.72,.84,1.89,2.607],
+      [4.22,-2.65,.57,.39,2.607],[4.94,-3.68,.55,2.12]])contact(w,d,x,z,.82,y||2.588);
     // Reference-style curved monitor with a round base and cylindrical neck.
-    const monitorBase=cylinder(.39,.035,5.31,2.612,-4.05,graphite);monitorBase.scale.x=.88;
-    tube([[5.31,2.64,-4.05],[5.37,2.9,-4.05],[5.47,3.21,-4.05]],.058,graphite);
-    sphere(5.47,3.24,-4.05,.07,.08,.1,metal);
+    cylinder(.337,.018,5.31,2.595,-4.05,deskRubber);
+    const monitorBase=cylinder(.385,.032,5.31,2.618,-4.05,graphite);monitorBase.scale.x=.88;
+    cylinder(.11,.009,5.31,2.635,-4.05,metal);
+    tube([[5.31,2.64,-4.05],[5.37,2.9,-4.05],[5.49,3.37,-4.05]],.058,graphite);
+    cylinder(.075,.038,5.31,2.658,-4.05,deskBlack);
+    sphere(5.49,3.38,-4.05,.082,.114,.12,metal);
     const monitorPivot=new T.Group();monitorPivot.name='curved-monitor-angled-sideways-with-backward-tilt';
     monitorPivot.position.set(5.45,3.65,-4.05);monitorPivot.rotation.set(0,Math.PI/12,-Math.PI/18);model.add(monitorPivot);
     const curvedPanel=new T.Group();curvedPanel.rotation.y=-Math.PI/2;monitorPivot.add(curvedPanel);
@@ -229,22 +256,53 @@
       }
       positions.needsUpdate=true;geometry.computeVertexNormals();return geometry;
     }
-    const monitorShell=new T.Mesh(bendMonitorGeometry(new T.BoxGeometry(2.3,1.33,.065,64,1,1)),graphite);
+    const monitorShell=new T.Mesh(bendMonitorGeometry(new T.BoxGeometry(2.3,1.33,.065,48,1,1)),deskBlack);
     monitorShell.castShadow=true;monitorShell.receiveShadow=true;curvedPanel.add(monitorShell);
-    box(.07,.48,.62,.065,-.12,0,graphite,monitorPivot,.012);
+    const chin=new T.Mesh(bendMonitorGeometry(new T.BoxGeometry(2.295,.058,.015,48,1,1)),graphite);
+    chin.position.set(0,-.635,.038);curvedPanel.add(chin);
+    box(.125,.59,.87,.083,-.085,0,graphite,monitorPivot,.033);
     // Asymmetric monitor light bar clipped on top, lighting the keyboard area.
     const lightBarGlow=new T.MeshStandardMaterial({color:'#fff6e8',emissive:'#ffe9c8',emissiveIntensity:0});
-    const lightBar=cylinder(.03,1.1,0,.71,.02,graphite,curvedPanel);lightBar.rotation.z=Math.PI/2;
-    box(1.04,.012,.04,0,.685,-.01,lightBarGlow,curvedPanel);box(.12,.09,.08,0,.67,.06,graphite,curvedPanel,.02);
+    const lightBar=cylinder(.03,1.1,0,.711,.065,graphite,curvedPanel);lightBar.rotation.z=Math.PI/2;
+    for(const x of [-.547,.547])cylinder(.031,.012,x,.711,.065,metal,curvedPanel).rotation.z=Math.PI/2;
+    box(1.04,.009,.028,0,.683,.069,lightBarGlow,curvedPanel);
+    box(.12,.057,.14,0,.681,-.03,graphite,curvedPanel,.012);
     const deskLight=new T.SpotLight('#ffe8cc',0,6,.85,.6,2);deskLight.position.set(5.25,4.35,-4.05);deskLight.target.position.set(4.25,2.6,-3.6);model.add(deskLight,deskLight.target);
-    const screen=new T.MeshStandardMaterial({color:'#285c78',emissive:'#173f63',emissiveIntensity:.5,roughness:.3});
-    const displayCanvas=document.createElement('canvas');displayCanvas.width=768;displayCanvas.height=432;const dq=displayCanvas.getContext('2d');
-    // Calm macOS-inspired desktop, with a proper menu bar and dock rather than blocks.
-    const dg=dq.createLinearGradient(0,0,768,432);dg.addColorStop(0,'#23324f');dg.addColorStop(.5,'#627f8a');dg.addColorStop(1,'#c7b8a6');dq.fillStyle=dg;dq.fillRect(0,0,768,432);
-    for(let i=0;i<5;i++){
-      const hill=dq.createLinearGradient(0,140+i*38,0,432);hill.addColorStop(0,['#54757b','#42636c','#34565e','#29474f','#213c43'][i]);hill.addColorStop(1,'#1b333b');
-      dq.fillStyle=hill;dq.beginPath();dq.moveTo(0,240+i*35);dq.bezierCurveTo(180,70+i*47,450,380-i*23,768,180+i*42);dq.lineTo(768,432);dq.lineTo(0,432);dq.fill();
+    // Low-reflectance glass over a luminous panel preserves contrast in daylight.
+    const panelMaterial=map=>new T.MeshStandardMaterial({color:'#666b71',map,emissiveMap:map,
+      emissive:'#ffffff',emissiveIntensity:.84,roughness:.22,envMapIntensity:.45});
+    const displayCanvas=document.createElement('canvas');displayCanvas.width=1152;displayCanvas.height=648;
+    const dq=displayCanvas.getContext('2d');dq.scale(1.5,1.5);
+    // Original misty ridgelines for the laptop and TV thumbnails. Layers recede into haze.
+    function landscape(ctx,x,y,w,h,sky,sun,ink,variant){
+      ctx.save();ctx.translate(x,y);ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
+      const gradient=ctx.createLinearGradient(0,0,0,h*.78);
+      gradient.addColorStop(0,sky);gradient.addColorStop(.75,sun);gradient.addColorStop(1,ink);
+      ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
+      const ox=w*(.72-variant*.13),oy=h*(.32+variant*.05);
+      const halo=ctx.createRadialGradient(ox,oy,0,ox,oy,h*.64);
+      halo.addColorStop(0,'#fff2d9');halo.addColorStop(.08,'#ffefbc88');halo.addColorStop(1,'#ffc97900');
+      ctx.fillStyle=halo;ctx.fillRect(0,0,w,h);
+      ctx.fillStyle='#fff4db';ctx.beginPath();ctx.arc(ox,oy,h*.041,0,Math.PI*2);ctx.fill();
+      let seed=534+variant;
+      for(let i=0;i<8;i++){
+        ctx.beginPath();ctx.moveTo(0,h);
+        let crag=0;
+        for(let j=0;j<=w;j++){
+          seed=seed*16807%2147483647;
+          crag=crag*.94+(seed/2147483647-.5)*(.6+i*.21);
+          const t=j/w*6+i*4.3+variant;
+          const ridge=.34+i*.074+.095*Math.cos(t)+.034*Math.sin(t*2.7)+.018*Math.cos(t*6.1);
+          ctx.lineTo(j,ridge*h+crag);
+        }
+        ctx.lineTo(w,h);ctx.closePath();
+        const haze=ctx.createLinearGradient(0,h*(.27+i*.074),0,h*(.55+i*.074));
+        haze.addColorStop(0,ink);haze.addColorStop(1,i<6?sky:ink);
+        ctx.globalAlpha=.29+i*.1;ctx.fillStyle=haze;ctx.fill();
+      }
+      ctx.restore();
     }
+    landscape(dq,0,0,768,432,'#344b6c','#f9d7ad','#0e303c',0);
     dq.fillStyle='rgba(238,241,243,.25)';dq.fillRect(0,0,768,22);
     dq.fillStyle='#f6f7f7';dq.font='bold 11px sans-serif';dq.fillText('●   Finder',12,15);dq.font='10px sans-serif';dq.fillText('File    Edit    View    Go    Window    Help',84,15);dq.fillText('Wi-Fi   100%    Sat  7:50 PM',602,15);
     dq.fillStyle='rgba(227,234,236,.35)';dq.beginPath();dq.roundRect(181,374,406,49,13);dq.fill();
@@ -257,8 +315,10 @@
     for(const [y,label] of [[62,'Work'],[124,'Personal']]){
       dq.fillStyle='#69a9ce';dq.fillRect(697,y,30,22);dq.fillRect(697,y-4,13,6);dq.fillStyle='#f4f5f4';dq.font='10px sans-serif';dq.textAlign='center';dq.fillText(label,712,y+35);dq.textAlign='left';
     }
-    const displayMap=new T.CanvasTexture(displayCanvas);displayMap.colorSpace=T.SRGBColorSpace;screen.color.set('#ffffff');screen.map=displayMap;screen.emissiveMap=displayMap;screen.emissive.set('#ffffff');screen.emissiveIntensity=.22;displayMap.anisotropy=renderer.capabilities.getMaxAnisotropy();
-    const curvedScreenGeometry=new T.PlaneGeometry(2.25,1.245,64,1);curvedScreenGeometry.translate(0,.018,.038);
+    const displayMap=new T.CanvasTexture(displayCanvas);displayMap.colorSpace=T.SRGBColorSpace;
+    displayMap.anisotropy=renderer.capabilities.getMaxAnisotropy();
+    const screen=panelMaterial(displayMap);
+    const curvedScreenGeometry=new T.PlaneGeometry(2.25,1.245,48,1);curvedScreenGeometry.translate(0,.018,.038);
     // Independent Windows-style PC desktop; the MacBook keeps its own macOS map.
     const pcDesktop=document.createElement('canvas');pcDesktop.width=1920;pcDesktop.height=1080;
     const wq=pcDesktop.getContext('2d'),wallpaper=wq.createLinearGradient(0,0,1920,1080);
@@ -299,16 +359,75 @@
     wq.fillStyle='#469edd';wq.font='bold 35px sans-serif';wq.fillText('⋈',1021,1064);
     wq.fillStyle='#eff4f8';wq.textAlign='right';wq.font='18px sans-serif';wq.fillText('Wi-Fi    ▮▮    8:05 PM',1888,1046);wq.font='16px sans-serif';wq.fillText('21-11-2026',1888,1068);
     const pcDesktopMap=new T.CanvasTexture(pcDesktop);pcDesktopMap.colorSpace=T.SRGBColorSpace;pcDesktopMap.anisotropy=renderer.capabilities.getMaxAnisotropy();
-    const pcScreen=new T.MeshStandardMaterial({map:pcDesktopMap,emissiveMap:pcDesktopMap,emissive:'#ffffff',emissiveIntensity:.22,roughness:.36});
+    const pcScreen=panelMaterial(pcDesktopMap);
     const curvedScreen=new T.Mesh(bendMonitorGeometry(curvedScreenGeometry),pcScreen);curvedPanel.add(curvedScreen);
     const brandCanvas=document.createElement('canvas');brandCanvas.width=384;brandCanvas.height=48;
     const bq=brandCanvas.getContext('2d');bq.fillStyle='#858b90';bq.font='22px sans-serif';bq.textAlign='center';bq.fillText('SAMSUNG',192,32);
     const brandTexture=new T.CanvasTexture(brandCanvas);brandTexture.colorSpace=T.SRGBColorSpace;
     const brand=new T.Mesh(new T.PlaneGeometry(.27,.034),new T.MeshStandardMaterial({map:brandTexture,transparent:true,depthWrite:false,roughness:.8}));
-    brand.position.set(0,-.636,.039);curvedPanel.add(brand);
-    sphere(.87,-.641,.067,.007,.004,.003,cream,curvedPanel);
-    for(let i=0;i<14;i++)box(.06,.009,.005,-.48+i*.073,-.64,-.037,metal,curvedPanel);
+    brand.position.set(0,-.636,.047);curvedPanel.add(brand);
+    sphere(.87,-.641,.132,.007,.004,.003,lightBarGlow,curvedPanel);
+    for(let i=0;i<14;i++)box(.032,.009,.005,-.323+i*.05,-.64,-.037,metal,curvedPanel);
 
+    // One indexed mesh per keyboard. Print legends directly into the cap UVs so
+    // sloped sides, curved tops and text stay aligned even at grazing angles.
+    function keyset(parent,laptop){
+      const rows=[
+        ['Esc','F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','F11','F12',['Del',2]],
+        ['`','1','2','3','4','5','6','7','8','9','0','-','=', ['Back',2]],
+        [['Tab',1.5],'Q','W','E','R','T','Y','U','I','O','P','[',']',['\\',1.5]],
+        [['Caps',1.75],'A','S','D','F','G','H','J','K','L',';',"'",['Enter',2.25]],
+        [['Shift',2.25],'Z','X','C','V','B','N','M',',','.','/',['Shift',1.75],'↑'],
+        [['Ctrl',1.25],[laptop?'⌥':'Win',1.25],[laptop?'⌘':'Alt',1.25],['',6],[laptop?'⌘':'Alt',1.25],'Fn','←','↓','→']
+      ];
+      if(laptop){rows[0][13]=['',2];}
+      else ['','Ins','Home','End','PgUp','PgDn'].forEach((label,i)=>{if(i)rows[i].push(label);});
+      const pitch=laptop?.065:.071,unitZ=laptop?.06:pitch,depth=laptop?.01:.035;
+      const c=document.createElement('canvas');c.width=laptop||mobileRendering?1024:1536;c.height=c.width*3/8;
+      const q=c.getContext('2d');q.scale(c.width/16,c.height/6);q.textAlign='center';q.textBaseline='middle';
+      const pos=[],uv=[],indices=[];
+      rows.forEach((row,r)=>{
+        let cursor=laptop?.5:0;
+        row.forEach(key=>{
+          const [label,width]=Array.isArray(key)?key:[key,1];
+          const center=cursor+width/2;
+          const accent=!laptop&&(label==='Esc'||label==='Enter');
+          const dark=laptop||label.length>1||r===5||r===0||label==='↑';
+          q.fillStyle=laptop?'#191b1e':accent?'#55786d':dark?'#484f55':'#d8d9d2';
+          q.fillRect(cursor-.01,r,width+.02,1);
+          q.fillStyle=dark?'#fafaf6':'#252a2c';q.font=(label.length>1?'.194':'.29')+'px sans-serif';
+          q.fillText(label,center,r+.5);
+          const offset=pos.length/3;
+          const rings=laptop?[[.048,0],[.048,.8],[.079,1]]:[[.04,0],[.115,.89],[.156,1],[.28,.94]];
+          rings.forEach(([inset,height],i)=>{
+            const radius=.08;
+            for(let corner=0;corner<4;corner++){
+              const sx=corner===0||corner===3?1:-1,sz=corner<2?1:-1;
+              for(let j=0;j<3;j++){
+                const a=(corner+j/2)*Math.PI/2;
+                const u=center+sx*(width/2-inset-radius)+Math.cos(a)*radius;
+                const v=r+.5+sz*(.5-inset-radius)+Math.sin(a)*radius;
+                pos.push((u-8)*pitch,(laptop?.026:.034)+height*depth,(v-3)*unitZ);
+                uv.push(u/16,1-v/6);
+                if(i){
+                  const index=corner*3+j,f=offset+i*12+index,g=offset+i*12+(index+1)%12;
+                  indices.push(f-12,f,g,g,g-12,f-12);
+                }
+              }
+            }
+          });
+          const top=pos.length/3-12;
+          for(let j=1;j<11;j++)indices.push(top,top+j+1,top+j);
+          cursor+=width;
+        });
+      });
+      const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      geo.setIndex(indices);geo.computeVertexNormals();
+      const keys=new T.Mesh(geo,new T.MeshStandardMaterial({map,roughness:.75}));
+      keys.receiveShadow=keys.castShadow=true;parent.add(keys);
+    }
     // Raised aluminum laptop stand with an open, angled laptop.
     const laptopStand=new T.Group();laptopStand.name='silver-macbook-air-m2-on-raised-holder';laptopStand.position.set(4.85,2.59,-1.73);laptopStand.rotation.y=-Math.PI/2;model.add(laptopStand);
     box(.87,.035,.62,0,.025,0,metal,laptopStand,.012);
@@ -318,21 +437,17 @@
       box(.07,.07,.055,x,.43,.26,graphite,laptopStand,.008);
     }
     const laptopBase=new T.Group();laptopBase.position.y=.47;laptopBase.rotation.x=.12;laptopStand.add(laptopBase);
-    const macSilver=new T.MeshStandardMaterial({color:'#bdc2c4',metalness:.8,roughness:.32});
+    const macSilver=new T.MeshStandardMaterial({color:'#bdc2c4',metalness:.72,roughness:.38});
     const macKeys=mat('#202426',.77);
     box(1.14,.033,.8,0,0,0,macSilver,laptopBase,.009);
-    box(.99,.008,.38,0,.023,-.08,graphite,laptopBase,.005);
-    for(let row=0;row<5;row++)for(let col=0;col<13;col++){
-      box(.059,.009,row===0?.032:.045,-.447+col*.074,.03,-.237+row*.062,macKeys,laptopBase,.003);
-      if(row>0)box(.015,.001,.003,-.447+col*.074,.035,-.237+row*.062,cream,laptopBase);
-    }
-    box(.29,.01,.038,0,.03,.055,macKeys,laptopBase,.003);
-    box(.39,.003,.23,0,.019,.235,metal,laptopBase,.006);
-    box(.38,.002,.22,0,.021,.235,macSilver,laptopBase,.005);
-    sphere(.444,.036,-.237,.017,.002,.017,graphite,laptopBase);
-    for(const x of [-.38,.38])box(.09,.018,.035,x,.014,-.37,macSilver,laptopBase,.004);
-    box(.12,.004,.013,0,.019,.392,metal,laptopBase,.003);
-    const laptopLid=new T.Group();laptopLid.position.set(0,.015,-.35);laptopLid.rotation.x=-.18;laptopBase.add(laptopLid);
+    box(.991,.009,.37,0,.0215,-.091,macKeys,laptopBase,.004);
+    const laptopKeys=new T.Group();laptopKeys.position.z=-.091;laptopBase.add(laptopKeys);keyset(laptopKeys,true);
+    box(.403,.002,.249,0,.0178,.237,metal,laptopBase);
+    box(.397,.002,.243,0,.019,.237,macSilver,laptopBase);
+    cylinder(.023,.002,.4225,.037,-.241,graphite,laptopBase);
+    box(.94,.018,.039,0,.015,-.367,macKeys,laptopBase,.006);
+    box(.15,.004,.013,0,.017,.393,metal,laptopBase,.003);
+    const laptopLid=new T.Group();laptopLid.position.set(0,.015,-.35);laptopLid.rotation.x=-.35;laptopBase.add(laptopLid);
     box(1.14,.745,.025,0,.3725,0,macSilver,laptopLid,.007);
     box(1.1,.711,.008,0,.374,.018,graphite,laptopLid,.004);
     const laptopFace=new T.Mesh(new T.PlaneGeometry(1.068,.694),screen);laptopFace.position.set(0,.374,.024);laptopLid.add(laptopFace);
@@ -342,41 +457,91 @@
     box(.008,.012,.08,-.572,0,-.29,metal,laptopBase,.002);
     for(const z of [-.155,-.05])box(.008,.011,.041,-.572,0,z,macKeys,laptopBase,.002);
     const headphoneJack=cylinder(.008,.008,.572,0,-.22,macKeys,laptopBase);headphoneJack.rotation.z=Math.PI/2;
-    tube([[5.34,2.98,-1.78],[5.62,2.9,-1.88],[5.72,2.35,-2.7],[5.92,.5,-4]],.012,graphite);
-    const deskMat=mat('#424744');deskMat.map=clothMap;box(1.3,.018,2.25,4.15,2.596,-3.5,deskMat,model,.006);
-    tube([[5.44,3.1,-3.6],[5.65,2.65,-3.9],[5.75,2,-4.2],[5.8,.35,-4.2],[5.96,.25,-4]],.018,graphite);
+    box(.035,.018,.075,-.59,0,-.29,macSilver,laptopBase,.005);
+    tube([[5.14,3.094,-2.33],[5.22,2.99,-2.37],[5.25,2.61,-2.2],[5.76,2.599,-2.07],[5.9,2.39,-2.2]],.008,cream);
+    const deskMat=mat('#444949',.92);deskMat.map=clothMap;deskMat.bumpMap=clothMap;deskMat.bumpScale=.003;
+    box(1.3,.018,2.25,4.15,2.596,-3.5,deskMat,model,.006);
+    const deskBinding=mat('#424845',.87);
+    for(const z of [-4.618,-2.382])box(1.282,.009,.012,4.15,2.603,z,deskBinding,model,.003);
+    for(const x of [3.507,4.793])box(.012,.009,2.243,x,2.603,-3.5,deskBinding,model,.003);
+    tube([[5.61,3.48,-4.05],[5.59,2.85,-4.03],[5.84,2.67,-4.31],[5.76,2.3,-4.4],[5.62,1.58,-5.25]],.013,graphite);
+    cylinder(.108,.009,5.813,2.589,-4.32,deskRubber);
     box(.03,.32,.58,5.98,.52,-4,cream);for(const z of [-4.16,-3.86])for(const y of [.47,.56])box(.015,.025,.018,5.955,y,z,graphite);
     box(.035,.35,.35,-2.5,4,5.98,cream,front,.02);box(.015,.19,.12,-2.5,4,5.95,frame,front,.01);
-    cylinder(.1,.34,5.55,2.77,-2.3,graphite);for(let i=0;i<4;i++){const pencil=cylinder(.009,.45,5.55+(i%2)*.045,3.03,-2.3+Math.floor(i/2)*.045,oak);pencil.rotation.z=(i-2)*.09;}
+    // A turned pencil cup with graphite points, ferrules and erasers.
+    cylinder(.096,.31,5.645,2.742,-2.126,graphite);
+    cylinder(.085,.003,5.645,2.899,-2.126,deskBlack);
+    for(let i=0;i<4;i++){
+      const pencil=new T.Group();pencil.position.set(5.645+(i%2-.5)*.057,2.9,-2.126+((i>>1)-.5)*.057);
+      pencil.rotation.z=(i-1.6)*.12;pencil.rotation.x=(i%2-.5)*.16;model.add(pencil);
+      const length=.23+.033*(i%3);
+      cylinder(.011,length,0,length*.5-.01,0,i%2?oak:deskRubber,pencil);
+      cylinder(.012,.024,0,length-.005,0,aluminium,pencil);
+      cylinder(.011,.02,0,length+.017,0,chairAccent,pencil);
+    }
     // Desk setup: stitched desk mat, studio headphones on a stand, bookshelf speakers and a monitor light bar.
     const headStand=new T.Group();headStand.position.set(3.95,2.585,-5.5);model.add(headStand);
     cylinder(.2,.03,0,.015,0,aluminium,headStand);cylinder(.025,1.0,0,.52,0,aluminium,headStand);
     const hook=box(.3,.05,.12,.06,1.02,0,graphite,headStand,.02);
-    const band=new T.Mesh(new T.TorusGeometry(.26,.03,10,40,Math.PI),mat('#22272a',.6));band.rotation.y=Math.PI/2;band.position.set(.06,.8,0);headStand.add(band);
-    const bandPad=new T.Mesh(new T.TorusGeometry(.245,.022,8,30,Math.PI*.6),leather('#2b3134'));bandPad.rotation.set(0,Math.PI/2,Math.PI*.2);bandPad.position.set(.06,.8,0);headStand.add(bandPad);
-    for(const z of [-.27,.27]){const cup=cylinder(.15,.09,.06,.68,z,mat('#1b1f22',.45),headStand);cup.rotation.x=Math.PI/2;const pad=new T.Mesh(new T.TorusGeometry(.11,.045,10,30),leather('#26292c'));pad.position.set(.06,.68,z-Math.sign(z)*.06);headStand.add(pad);const ring=new T.Mesh(new T.TorusGeometry(.15,.008,6,30),aluminium);ring.position.set(.06,.68,z+Math.sign(z)*.045);headStand.add(ring);}
-    for(const z of [-5.68,-2.45]){
+    const band=new T.Mesh(new T.TorusGeometry(.26,.03,10,40,Math.PI),deskRubber);band.rotation.y=Math.PI/2;band.position.set(.06,.8,0);headStand.add(band);
+    const bandPad=new T.Mesh(new T.TorusGeometry(.245,.022,8,30,Math.PI*.6),chairLeather);bandPad.rotation.set(0,Math.PI/2,Math.PI*.2);bandPad.position.set(.06,.8,0);headStand.add(bandPad);
+    for(const z of [-.27,.27]){
+      const slider=box(.069,.14,.028,.06,.784,z,metal,headStand,.009);
+      slider.rotation.x=-Math.sign(z)*.08;
+      const cup=cylinder(.15,.09,.06,.68,z,mat('#1b1f22',.45),headStand);cup.rotation.x=Math.PI/2;const pad=new T.Mesh(new T.TorusGeometry(.11,.045,10,30),chairLeather);pad.position.set(.06,.68,z-Math.sign(z)*.06);headStand.add(pad);const ring=new T.Mesh(new T.TorusGeometry(.15,.008,6,30),aluminium);ring.position.set(.06,.68,z+Math.sign(z)*.045);headStand.add(ring);}
+    for(const z of [-5.68,-2.51]){
       const spk=new T.Group();spk.position.set(5.55,2.585,z);model.add(spk);
       box(.42,.62,.36,0,.31,0,oakEdge,spk,.03);box(.012,.6,.34,-.215,.31,0,mat('#202426',.85),spk,.02);
-      const woofer=cylinder(.11,.02,-.228,.2,0,mat('#2a2d30',.6),spk);woofer.rotation.z=Math.PI/2;
-      const cone=sphere(-.23,.2,0,.01,.075,.075,mat('#3a3e41',.5),spk);
-      const tweet=cylinder(.045,.02,-.228,.47,0,aluminium,spk);tweet.rotation.z=Math.PI/2;
+      cylinder(.124,.02,-.228,.218,0,deskBlack,spk).rotation.z=Math.PI/2;
+      const surround=new T.Mesh(new T.TorusGeometry(.096,.014,8,28),deskRubber);
+      surround.rotation.y=Math.PI/2;surround.position.set(-.238,.218,0);spk.add(surround);
+      sphere(-.236,.218,0,.012,.081,.081,graphite,spk);
+      sphere(-.243,.218,0,.022,.038,.038,metal,spk);
+      cylinder(.059,.018,-.228,.471,0,aluminium,spk).rotation.z=Math.PI/2;
+      sphere(-.237,.471,0,.022,.043,.043,deskRubber,spk);
       for(const zz of [-.1,.1])box(.05,.02,.05,0,.01,zz,graphite,spk);
     }
     // Detailed desktop PC tower at the far end of the desk; no RGB lighting.
-    const pcFans=[];const pc=new T.Group();pc.name='desktop-cpu-tower';pc.position.set(4.92,.12,-5.25);model.add(pc);
+    // All blades on a fan share one low-poly swept surface. Rotate one object
+    // instead of drawing a separate sphere for each blade on every frame.
+    const pcFans=[];
+    function coolingFan(parent,x,y,z,radius,count,axis){
+      const positions=[],indices=[];
+      for(let j=0;j<count;j++){
+        for(let i=0;i<=5;i++){
+          const t=i/5,angle=(j+.63*t*t)*2*Math.PI/count;
+          for(const side of [-1,1]){
+            const a=angle+side*(.22+.16*Math.sin(t*2.8))*2*Math.PI/count;
+            const r=radius*(.18+.82*t),pitch=radius*side*(.05-.025*t);
+            const u=Math.cos(a)*r,v=Math.sin(a)*r;
+            if(axis==='x')positions.push(pitch,u,v);
+            else positions.push(u,pitch,v);
+          }
+          const b=positions.length/3-2;
+          if(i)indices.push(b-2,b-1,b,b,b-1,b+1);
+        }
+      }
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+      geo.setIndex(indices);geo.computeVertexNormals();
+      const rotor=new T.Mesh(geo,fanPlastic);rotor.position.set(x,y,z);rotor.userData.dynamic=true;parent.add(rotor);pcFans.push({rotor,axis});
+      const hub=cylinder(radius*.245,radius*.15,x,y,z,metal,parent);
+      if(axis==='x')hub.rotation.z=Math.PI/2;
+    }
+    const fanPlastic=mat('#444a50',.52);fanPlastic.side=T.DoubleSide;
+    const pc=new T.Group();pc.name='desktop-cpu-tower';pc.position.set(4.92,.12,-5.25);model.add(pc);
     // Low riser keeps the tower off the floor at the desk's far end.
-    box(1.42,.08,.87,4.92,.065,-5.25,metal,model,.012);
+    box(1.46,.08,1.045,4.92,.065,-5.14,metal,model,.012);
     box(1.3,1.66,.75,0,.87,0,graphite,pc,.035);
-    for(const x of [-.49,.49])for(const z of [-.27,.27])box(.11,.055,.1,x,.01,z,metal,pc,.008);
+    for(const x of [-.49,.49])for(const z of [-.27,.49])box(.11,.055,.1,x,.01,z,metal,pc,.008);
     const grille=mat('#171d20',.9);grille.map=meshMap;grille.bumpMap=meshMap;grille.bumpScale=.008;
     box(.025,1.43,.65,-.665,.85,0,grille,pc,.006);
     for(const y of [.48,1.14]){
-      const fanHub=cylinder(.22,.025,-.688,y,0,metal,pc);fanHub.rotation.z=Math.PI/2;
-      const guard=new T.Mesh(new T.TorusGeometry(.232,.018,8,40),graphite);guard.rotation.y=Math.PI/2;guard.position.set(-.708,y,0);pc.add(guard);
-      const rotor=new T.Group();rotor.position.set(-.707,y,0);pc.add(rotor);pcFans.push({rotor,axis:'x'});
-      for(let j=0;j<9;j++){const a=j*Math.PI*2/9;const blade=sphere(0,Math.cos(a)*.13,Math.sin(a)*.13,.01,.12,.045,graphite,rotor);blade.rotation.x=a+.45;}
-      sphere(-.73,y,0,.015,.055,.055,metal,pc);
+      cylinder(.24,.025,-.688,y,0,deskBlack,pc).rotation.z=Math.PI/2;
+      const guard=new T.Mesh(new T.TorusGeometry(.232,.018,8,40),graphite);
+      guard.rotation.y=Math.PI/2;guard.position.set(-.708,y,0);pc.add(guard);
+      coolingFan(pc,-.717,y,0,.216,9,'x');
+      for(const dz of [-.218,.218])for(const dy of [-.218,.218])cylinder(.014,.012,-.683,y+dy,dz,metal,pc).rotation.z=Math.PI/2;
     }
     // Side window and visible motherboard, GPU, RAM and cooling hardware.
     box(1.12,1.43,.018,0,.9,.366,metal,pc,.006);
@@ -388,9 +553,7 @@
     for(let k=0;k<7;k++)box(.8,.006,.006,-.03,.575-k*.002,.375+k*.025,metal,pc);
     for(const x of [-.33,-.03,.27]){
       const ring=new T.Mesh(new T.TorusGeometry(.105,.012,8,32),graphite);ring.rotation.x=Math.PI/2;ring.position.set(x,.562,.47);pc.add(ring);
-      const rotor=new T.Group();rotor.position.set(x,.56,.47);pc.add(rotor);pcFans.push({rotor,axis:'y'});
-      for(let j=0;j<11;j++){const a=j*Math.PI*2/11;const blade=sphere(Math.cos(a)*.055,0,Math.sin(a)*.055,.05,.006,.018,graphite,rotor);blade.rotation.y=-a;blade.rotation.z=.4;}
-      cylinder(.03,.012,0,-.004,0,metal,rotor);
+      coolingFan(pc,x,.555,.47,.096,11,'y');
     }
     const pcGlow=new T.MeshStandardMaterial({color:'#dfe9ef',emissive:'#cfe6ff',emissiveIntensity:1.2});
     box(.5,.012,.012,-.03,.66,.572,pcGlow,pc);
@@ -403,67 +566,74 @@
     for(let j=0;j<24;j++)box(.3,.006,.16,.08,1.05+j*.013,.47,metal,pc);
     for(const x of [-.02,.04,.1,.16])tube([[x,.98,.43],[x,1.02,.47],[x,1.38,.47]],.009,mat('#b87333',.35),pc);
     box(.05,.32,.2,-.1,1.2,.47,graphite,pc,.02);
-    {const rotor=new T.Group();rotor.position.set(-.13,1.2,.47);pc.add(rotor);pcFans.push({rotor,axis:'x'});
-     for(let j=0;j<9;j++){const a=j*Math.PI*2/9;const blade=sphere(0,Math.cos(a)*.08,Math.sin(a)*.08,.006,.07,.028,mat('#3a4146',.6),rotor);blade.rotation.x=a+.45;}}
+    coolingFan(pc,-.144,1.2,.47,.146,9,'x');
     box(.02,.18,.18,.0,1.03,.42,metal,pc,.01);
     const pcLight=new T.PointLight('#dceaff',0,1.6,2);pcLight.position.set(0,1.45,.48);pc.add(pcLight);
     box(.85,.2,.15,0,.29,.4,graphite,pc,.008);
-    const pcGlass=new T.MeshPhysicalMaterial({color:'#8caaa9',transparent:true,opacity:.22,roughness:.12,metalness:.05,side:T.DoubleSide,depthWrite:false});
-    box(1.14,1.44,.012,0,.9,.55,pcGlass,pc).castShadow=false;
-    for(const x of [-.55,.55])for(const y of [.2,1.6])sphere(x,y,.564,.025,.025,.012,chrome,pc);
+    // A recessed side panel surrounds the card, standoffs and tinted glass.
+    for(const x of [-.6,.6])box(.1,1.635,.245,x,.87,.487,graphite,pc,.014);
+    for(const y of [.112,1.652])box(1.13,.13,.245,0,y,.487,graphite,pc,.008);
+    const pcGlass=new T.MeshStandardMaterial({color:'#698180',transparent:true,opacity:.24,roughness:.11,metalness:.32,depthWrite:false});
+    const pcWindow=new T.Mesh(new T.PlaneGeometry(1.15,1.47),pcGlass);
+    pcWindow.position.set(0,.87,.612);pc.add(pcWindow);
+    for(const x of [-.55,.55])for(const y of [.165,1.585])cylinder(.02,.014,x,y,.615,chrome,pc).rotation.x=Math.PI/2;
     for(let j=0;j<17;j++)box(.65,.009,.012,.18,1.708,-.23+j*.028,metal,pc);
     sphere(-.46,1.72,-.21,.045,.009,.045,chrome,pc);
     for(const z of [-.05,.12])box(.012,.025,.065,-.684,1.58,z,metal,pc,.003);
     sphere(-.687,1.6,.27,.012,.018,.018,cream,pc);
     tube([[5.58,1.55,-5.25],[5.8,1.45,-5.25],[5.81,.45,-4.7],[5.94,.5,-4]],.018,graphite);
     tube([[5.56,1.65,-5.16],[5.8,1.8,-5.2],[5.8,2.35,-4.8],[5.65,2.4,-4.2]],.012,graphite);
-    // A proper compact keyboard: staggered rows, larger modifiers and spacebar.
-    const keyboard=new T.Group();keyboard.name='detailed-75-percent-keyboard';keyboard.position.set(4.22,2.63,-3.72);keyboard.rotation.y=-Math.PI/2;model.add(keyboard);
-    const keyDark=mat('#50565a',.72),keyLight=mat('#d0d1ca',.65),keyAccent=mat('#64796d',.7);
-    box(1.43,.06,.59,0,0,0,graphite,keyboard,.018);
-    box(1.39,.012,.55,0,.035,0,metal,keyboard,.004);
-    const keyCanvas=document.createElement('canvas');keyCanvas.width=1536;keyCanvas.height=640;const kq=keyCanvas.getContext('2d');
-    kq.textAlign='center';kq.textBaseline='middle';kq.font='18px sans-serif';
-    const keyboardRows=[
-      ['Esc','F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','F11','F12','Del'],
-      ['~','1','2','3','4','5','6','7','8','9','0','-','=', ['Back',1.5]],
-      [['Tab',1.5],'Q','W','E','R','T','Y','U','I','O','P','[',']',['\\',1]],
-      [['Caps',1.75],'A','S','D','F','G','H','J','K','L',';',"'",['Enter',1.75]],
-      [['Shift',2.1],'Z','X','C','V','B','N','M',',','.','/',['Shift',1.4],'↑'],
-      [['Ctrl',1.25],['Win',1.25],['Alt',1.25],['',5.25],['Alt',1.25],'Fn','←','↓','→']
+    // A compact 75% board, angled on two feet, with a chamfered volume dial.
+    const keyboard=new T.Group();keyboard.name='detailed-75-percent-keyboard';
+    keyboard.position.set(4.2,2.651,-3.72);keyboard.rotation.order='YXZ';keyboard.rotation.set(.068,-Math.PI/2,0);
+    model.add(keyboard);
+    box(1.208,.061,.505,0,0,0,graphite,keyboard,.018);
+    box(1.185,.012,.47,0,.021,0,aluminium,keyboard,.005);
+    box(1.153,.01,.45,0,.029,0,deskBlack,keyboard,.004);
+    keyset(keyboard,false);
+    for(const x of [-.51,.51])box(.073,.033,.056,x,-.045,-.19,deskRubber,keyboard,.006);
+    cylinder(.032,.041,.533,.054,-.178,aluminium,keyboard);
+    cylinder(.029,.003,.533,.076,-.178,graphite,keyboard);
+    box(.004,.002,.013,.533,.078,-.199,cream,keyboard);
+    box(.05,.027,.062,-.41,.004,-.267,graphite,keyboard,.005);
+    tube([[4.483,2.675,-4.13],[4.65,2.623,-4.17],[4.83,2.602,-4.41],[5.37,2.598,-4.56],[5.81,2.598,-4.32]],.008,graphite);
+    // The mouse narrows at the thumb, with a rolled, asymmetrical palm swell.
+    const mouse=new T.Group();mouse.name='sculpted-wireless-mouse';mouse.position.set(4.22,2.606,-2.65);
+    mouse.rotation.y=-Math.PI/2+.075;model.add(mouse);
+    const mouseShell=mat('#d4d5ce',.52),mouseRubber=mat('#363d3d',.86);
+    const mouseSections=[
+      [-.196,.012,.04],[-.189,.073,.065],[-.167,.099,.077],[-.116,.109,.097],[-.052,.105,.121],
+      [.025,.109,.145],[.079,.113,.142],[.134,.109,.12],[.178,.08,.074],[.193,.042,.042],[.196,.006,.021]
     ];
-    for(let row=0;row<keyboardRows.length;row++){
-      const specs=keyboardRows[row].map(key=>Array.isArray(key)?key:[key,1]);
-      const total=specs.reduce((sum,key)=>sum+key[1],0),unit=1.34/Math.max(14.5,total);let cursor=-total*unit/2;
-      for(const [label,units] of specs){
-        const width=units*unit-.009,x=cursor+units*unit/2,z=-.225+row*.09;cursor+=units*unit;
-        const modifier=label.length>1||['←','↓','→','↑'].includes(label),accent=label==='Esc'||label==='Enter';
-        box(width,.043,.076,x,.058,z,accent?keyAccent:modifier?keyDark:keyLight,keyboard,.008);
-        const px=(x/1.43+.5)*1536,py=(z/.59+.5)*640;
-        kq.fillStyle=modifier||accent?'#e3e6df':'#343a3d';kq.fillText(label,px,py);
-      }
+    function mousePoint(t,j){
+      const [z,w,h]=mouseSections[j],a=Math.sin(t*Math.PI),c=Math.cos(t*Math.PI);
+      const grip=Math.exp(-((z+.022)**2)/.005);
+      const x=c*w*(1-.095*grip*Math.max(-c,0));
+      return [x,.019+(h-.019)*Math.pow(Math.max(a,0),.51)*(1-.116*c),z];
     }
-    const keyTex=new T.CanvasTexture(keyCanvas);keyTex.colorSpace=T.SRGBColorSpace;keyTex.anisotropy=renderer.capabilities.getMaxAnisotropy();
-    const legends=new T.Mesh(new T.PlaneGeometry(1.43,.59),new T.MeshStandardMaterial({map:keyTex,transparent:true,depthWrite:false,roughness:.8}));
-    legends.rotation.x=-Math.PI/2;legends.position.y=.081;keyboard.add(legends);
-    for(const x of [-.57,.57])box(.09,.03,.08,x,-.038,-.2,graphite,keyboard,.006);
-    tube([[4.5,2.66,-4.18],[4.7,2.63,-4.25],[5.62,2.61,-4.45],[5.75,2.4,-5.1]],.009,graphite);
-    // Sculpted wireless mouse with a lower shell, separate click plates and wheel.
-    const mouse=new T.Group();mouse.name='sculpted-wireless-mouse';mouse.position.set(4.24,2.621,-2.54);mouse.rotation.y=-Math.PI/2;model.add(mouse);
-    const mouseShell=mat('#c8cac5',.46),mouseRubber=mat('#363d3d',.9);
-    sphere(0,.025,0,.115,.025,.185,mouseRubber,mouse);
-    sphere(0,.065,.014,.116,.07,.184,mouseShell,mouse);
-    for(const x of [-.057,.057]){
-      const click=box(.105,.025,.17,x,.104,-.075,mouseShell,mouse,.012);click.rotation.x=-.12;
-    }
-    const wheel=cylinder(.023,.025,0,.123,-.095,mouseRubber,mouse);wheel.rotation.z=Math.PI/2;
-    line3([[0,.119,-.174],[0,.126,-.055],[0,.12,.002]],new T.LineBasicMaterial({color:'#5a6463'}),mouse);
-    for(const z of [-.025,.045])box(.012,.022,.045,-.113,.067,z,mouseRubber,mouse,.004);
-    sphere(0,.13,.075,.012,.003,.019,metal,mouse);
-    box(.2,.14,1.25,4.93,2.69,-3.65,graphite,model,.025);
-    box(.012,.1,1.1,4.824,2.69,-3.65,grille,model,.004);
-    box(1.5,.12,3.6,5,2.28,-3.55,graphite,model,.015);
-    for(const z of [-4.8,-3.9,-3.0])box(.05,.05,.22,5,2.35,z,metal);
+    const shellGeo=new T.PlaneGeometry(1,1,20,mouseSections.length-1);
+    mouseSections.forEach((section,j)=>{
+      for(let i=0;i<=20;i++)shellGeo.attributes.position.setXYZ(j*21+i,...mousePoint(1-i/20,j));
+    });
+    shellGeo.computeVertexNormals();
+    const shell=new T.Mesh(shellGeo,mouseShell);shell.castShadow=shell.receiveShadow=true;mouse.add(shell);
+    const skid=new T.Shape();skid.moveTo(mouseSections[0][1],-mouseSections[0][0]);
+    for(const [z,w] of mouseSections)skid.lineTo(w,-z);
+    for(const [z,w] of mouseSections.slice().reverse())skid.lineTo(-w,-z);
+    skid.closePath();
+    const sole=new T.Mesh(new T.ExtrudeGeometry(skid,{depth:.014,bevelThickness:.003,bevelSize:.002,bevelSegments:1}),mouseRubber);
+    sole.rotation.x=-Math.PI/2;sole.position.y=.003;mouse.add(sole);
+    tube([0,1,2,3,4,5].map(j=>mousePoint(.5,j)),.0017,mouseRubber,mouse);
+    tube(Array.from({length:13},(_,i)=>mousePoint(i/12,5)),.0015,mouseRubber,mouse);
+    const wheelSeat=box(.033,.014,.08,0,.102,-.095,mouseRubber,mouse,.006);wheelSeat.rotation.x=-.36;
+    cylinder(.026,.02,0,.112,-.095,deskRubber,mouse).rotation.z=Math.PI/2;
+    for(const x of [-.011,.011])cylinder(.024,.003,x,.112,-.095,metal,mouse).rotation.z=Math.PI/2;
+    for(const z of [-.026,.029])box(.014,.019,.048,-.096,.052,z,mouseRubber,mouse,.006);
+    box(.2,.14,1.25,4.943,2.663,-3.62,graphite,model,.025);
+    box(.012,.1,1.1,4.838,2.663,-3.62,grille,model,.004);
+    for(const z of [-4.09,-3.15])box(.124,.012,.09,4.946,2.589,z,deskRubber);
+    box(.75,.12,3.6,5.34,2.28,-3.55,graphite,model,.015);
+    for(const z of [-4.8,-3.9,-3.0])box(.05,.1,.22,5.34,2.37,z,metal);
     // Additional 43-inch TV-style display on a hinged wall bracket.
     const tvMount=new T.Group();tvMount.name='large-tilting-tv-wall-mount';tvMount.position.set(5.91,5.85,-3.55);tvMount.rotation.y=-Math.PI/2;model.add(tvMount);
     box(.72,.7,.065,0,0,0,graphite,tvMount,.012);
@@ -472,20 +642,57 @@
     const tvBody=box(3.15,1.8,.12,0,0,0,graphite,tvPivot,.025);
     box(1.18,.65,.14,0,0,-.1,graphite,tvPivot,.025);
     const tvCanvas=document.createElement('canvas');tvCanvas.width=1280;tvCanvas.height=720;const tq=tvCanvas.getContext('2d');
-    const tg=tq.createLinearGradient(0,0,1280,720);tg.addColorStop(0,'#142a30');tg.addColorStop(1,'#11151b');tq.fillStyle=tg;tq.fillRect(0,0,1280,720);
-    tq.fillStyle='#e8eeeb';tq.font='28px sans-serif';tq.fillText('Home    Movies    Shows    Apps',58,65);tq.font='22px sans-serif';tq.fillText('21:30',1150,65);
-    tq.font='48px sans-serif';tq.fillText('Your evening. Your screen.',58,153);tq.font='24px sans-serif';tq.fillStyle='#aebfbd';tq.fillText('Continue watching',58,218);
-    for(let i=0;i<3;i++){const x=58+i*394;const grad=tq.createLinearGradient(x,250,x+365,470);grad.addColorStop(0,['#3a6669','#675949','#4b5774'][i]);grad.addColorStop(1,'#18212a');tq.fillStyle=grad;tq.fillRect(x,250,365,225);tq.fillStyle=['#c7b193','#d4bd9a','#c2c4cb'][i];tq.beginPath();tq.arc(x+275,309,34,0,Math.PI*2);tq.fill();tq.fillStyle='#243136';tq.beginPath();tq.moveTo(x,475);tq.lineTo(x+160,330);tq.lineTo(x+280,475);tq.fill();tq.fillStyle='#f3f1e9';tq.font='26px sans-serif';tq.fillText(['WANDER','STORIES','AFTER HOURS'][i],x+20,445);}
-    tq.fillStyle='#cdd4d1';tq.font='24px sans-serif';tq.fillText('Your apps',58,540);
-    for(let i=0;i<5;i++){const x=58+i*239;tq.fillStyle=['#433a3a','#384650','#46413c','#3c4942','#42414e'][i];tq.fillRect(x,566,216,92);tq.fillStyle='#eeefeb';tq.font='25px sans-serif';tq.fillText(['YouTube','Netflix','Prime Video','Music','Apps'][i],x+21,621);}
+    landscape(tq,0,0,1280,580,'#3b555f','#e7c9a5','#101d24',0);
+    const wash=tq.createLinearGradient(0,0,870,0);
+    wash.addColorStop(0,'#08131a');wash.addColorStop(1,'#08131a00');
+    tq.fillStyle=wash;tq.fillRect(0,0,1280,580);
+    const fade=tq.createLinearGradient(0,170,0,435);
+    fade.addColorStop(0,'#10192300');fade.addColorStop(1,'#101923');
+    tq.fillStyle=fade;tq.fillRect(0,0,1280,720);
+    tq.fillStyle='#f3f7f9';tq.font='bold 23px sans-serif';tq.fillText('Home',60,56);tq.fillRect(60,67,60,3);
+    tq.font='22px sans-serif';tq.fillText('Movies      Shows      Apps',172,56);tq.fillText('21:30',1150,56);
+    tq.font='bold 16px sans-serif';tq.fillStyle='#adccd0';tq.fillText('N A T U R E    /    4 K   H D R',60,149);
+    tq.font='bold 62px sans-serif';tq.fillStyle='#f4f7f6';tq.fillText('Above the mist',58,216);
+    tq.font='22px sans-serif';tq.fillText('S1  E3    •    The Himalayan foothills',60,256);
+    tq.beginPath();tq.roundRect(58,285,157,51,26);tq.fill();
+    tq.font='bold 20px sans-serif';tq.fillStyle='#162630';tq.fillText('▶   Resume',82,318);
+    tq.fillStyle='#f3f7f9';tq.font='bold 24px sans-serif';tq.fillText('Continue watching',58,397);
+    const shows=[
+      ['WANDER','#2d5669','#d5ece6','#1a353b'],
+      ['STORIES','#775447','#ffcf8f','#321917'],
+      ['AFTER HOURS','#364461','#d9a1ab','#191627']
+    ];
+    shows.forEach(([title,sky,sun,ink],i)=>{
+      const x=58+i*394;
+      tq.save();tq.beginPath();tq.roundRect(x,413,375,157,9);tq.clip();
+      landscape(tq,x,413,375,157,sky,sun,ink,i+1);
+      tq.fillStyle='#f4f3eb';tq.font='bold 21px sans-serif';tq.fillText(title,x+17,547);
+      tq.fillStyle='#656565';tq.fillRect(x,565,375,5);tq.fillStyle='#e1e7e8';tq.fillRect(x,565,100+i*86,5);
+      tq.restore();
+    });
+    tq.fillStyle='#dee4e3';tq.font='bold 22px sans-serif';tq.fillText('Your apps',58,613);
+    ['YouTube','NETFLIX','prime video','Music','Apps'].forEach((name,i)=>{
+      const x=58+i*237;
+      tq.fillStyle=['#f1eeee','#0a0d12','#193b58','#3c4942','#42414e'][i];
+      tq.beginPath();tq.roundRect(x,632,216,65,9);tq.fill();
+      tq.fillStyle=['#222222','#ee3944','#f1f5fc','#eeefeb','#eeefeb'][i];
+      tq.textAlign='center';tq.font='bold 23px sans-serif';tq.fillText(name,x+108,673);
+    });
     const tvTex=new T.CanvasTexture(tvCanvas);tvTex.colorSpace=T.SRGBColorSpace;tvTex.anisotropy=renderer.capabilities.getMaxAnisotropy();
-    const tvScreen=new T.Mesh(new T.PlaneGeometry(3.04,1.71),new T.MeshStandardMaterial({map:tvTex,emissiveMap:tvTex,emissive:'#ffffff',emissiveIntensity:.55,roughness:.22}));tvScreen.position.z=.065;tvPivot.add(tvScreen);
-    sphere(0,-.885,.066,.018,.008,.008,cream,tvPivot);
-    for(let i=0;i<13;i++)box(.18,.008,.016,-1.2+i*.18,-.91,-.01,metal,tvPivot);
+    const tvScreen=new T.Mesh(new T.PlaneGeometry(3.087,1.736),panelMaterial(tvTex));tvScreen.position.z=.063;
+    tvPivot.add(tvScreen);
+    box(3.1,.013,.023,0,-.89,.053,metal,tvPivot,.004);
+    box(.14,.028,.057,0,-.905,.023,deskBlack,tvPivot,.007);
+    sphere(.043,-.905,.053,.006,.003,.002,cream,tvPivot);
     tube([[5.86,5.7,-3.55],[5.94,4.8,-3.55],[5.94,3.2,-4.8],[5.65,2.7,-5.25]],.013,graphite);
-    // TV remote beside the keyboard.
-    box(.3,.035,.1,3.85,2.64,-2.28,graphite,model,.025);
-    for(let i=0;i<5;i++)sphere(3.75+i*.045,2.663,-2.28,.013,.006,.018,cream);
+    // Remote with recessed navigation pad, volume rocker and channel buttons.
+    const remote=new T.Group();remote.position.set(3.805,2.609,-2.196);remote.rotation.y=-Math.PI/2-.11;model.add(remote);
+    box(.122,.048,.441,0,0,0,graphite,remote,.017);
+    cylinder(.041,.009,0,.026,-.077,deskBlack,remote);
+    cylinder(.022,.012,0,.027,-.077,metal,remote);
+    cylinder(.013,.009,-.032,.025,-.175,chairAccent,remote);
+    for(const x of [-.033,.033])box(.025,.009,.074,x,.026,.029,deskBlack,remote,.004);
+    for(const z of [.106,.156])for(const x of [-.027,.027])box(.042,.01,.022,x,.026,z,metal,remote,.004);
     // Reachable modular switchboard beside the desk, with outlets and charging.
     const switchboard=new T.Group();switchboard.name='interactive-desk-switchboard';switchboard.position.set(5.94,3.85,-.3);switchboard.rotation.y=-Math.PI/2;model.add(switchboard);
     const boardWhite=mat('#e8e7e1',.6),boardInset=mat('#b5b9b3',.8),socketDark=mat('#353c3e',.9);
@@ -497,7 +704,7 @@
       box(.24,.28,.012,x,.14,.06,boardInset,switchboard,.004);
       const rocker=box(.2,.245,.033,x,.14,.083,boardWhite,switchboard,.008);
       rocker.userData.circuit=key;boardSwitches.push(rocker);
-      const indicator=box(.08,.015,.006,x,.21,.104,led,switchboard);rocker.userData.indicator=indicator;
+      const indicator=box(.08,.015,.006,0,.07,.018,led,rocker);rocker.userData.indicator=indicator;
     }
     // Two three-pin sockets and separate USB-A / USB-C charging ports.
     for(const x of [-.51,0]){
@@ -506,16 +713,18 @@
     }
     box(.35,.27,.012,.51,-.215,.06,cream,switchboard,.006);
     box(.14,.045,.009,.51,-.17,.074,socketDark,switchboard,.002);
+    box(.112,.012,.003,.51,-.18,.079,metal,switchboard);
+    box(.081,.006,.003,.51,-.26,.079,boardInset,switchboard);
     box(.105,.027,.009,.51,-.26,.074,socketDark,switchboard,.003);
     for(const x of [-.76,.76]){const screw=cylinder(.013,.009,x,0,.059,metal,switchboard);screw.rotation.x=Math.PI/2;}
     const boardLabels=document.createElement('canvas');boardLabels.width=1100;boardLabels.height=520;
     const sq=boardLabels.getContext('2d');sq.textAlign='center';sq.fillStyle='#46504d';sq.font='22px sans-serif';
-    ['COVE','FAN','DESK'].forEach((label,i)=>sq.fillText(label,(-.5+i*.5)/1.65*1100+550,62));
-    sq.font='18px sans-serif';sq.fillText('POWER',210,492);sq.fillText('POWER',550,492);sq.fillText('USB',890,492);
+    ['COVE','FAN','DESK'].forEach((label,i)=>sq.fillText(label,(-.5+i*.5)/1.65*1100+550,46));
+    sq.font='18px sans-serif';sq.fillText('POWER',210,295);sq.fillText('POWER',550,295);sq.fillText('USB',890,295);
     const labelMap=new T.CanvasTexture(boardLabels);labelMap.colorSpace=T.SRGBColorSpace;
     const boardText=new T.Mesh(new T.PlaneGeometry(1.65,.78),new T.MeshStandardMaterial({map:labelMap,transparent:true,depthWrite:false,roughness:.8}));boardText.position.z=.058;switchboard.add(boardText);
     // A plug and tidy lead show where the workstation connects.
-    box(.115,.13,.11,-.51,-.215,.14,graphite,switchboard,.018);
+    box(.226,.208,.123,-.51,-.215,.14,graphite,switchboard,.018);
     tube([[-.51,-.27,.2],[-.51,-.45,.18],[-.57,-.63,.12]],.014,graphite,switchboard);
     tube([[5.82,3.22,-.87],[5.84,2.75,-1],[5.83,2.36,-1.35],[5.8,2.34,-3.7]],.014,graphite);
     // Full racing-style gaming chair, angled gently toward the workstation.
@@ -529,60 +738,136 @@
     const tensionKnob=cylinder(.09,.16,.5,1.27,0,graphite,chair);tensionKnob.rotation.z=Math.PI/2;
     for(let i=0;i<10;i++){const r=box(.16,.012,.02,.5,1.27+Math.cos(i*.63)*.088,Math.sin(i*.63)*.088,metal,chair);r.rotation.x=i*.63;}
     tube([[-.2,1.32,-.35],[-.1,1.3,-.62],[.15,1.3,-.72]],.016,metal,chair);box(.16,.045,.08,.2,1.3,-.73,graphite,chair,.01);
-    box(1.5,.16,1.44,0,1.44,0,graphite,chair,.04);
-    box(1.45,.24,1.48,0,1.64,0,chairLeather,chair,.06);
-    box(1.21,.06,.99,.04,1.779,0,chairInsert,chair,.018);
-    for(const z of [-.64,.64]){
-      const seatWing=box(1.24,.24,.21,-.04,1.79,z,chairAccent,chair,.04);seatWing.rotation.x=z>0?-.18:.18;
-      tube([[-.6,1.88,z],[0,1.9,z],[.57,1.84,z]],.009,chairStitch,chair);
+    // Curved bucket upholstery. Each row describes the longitudinal distance,
+    // center, half thickness, half width, wrap at the sides and lateral offset.
+    // Skin both faces of the cushion, so the chair is finished from the doorway too.
+    function chairPad(parent,rows,material,power=.52){
+      const n=mobileRendering?20:32;
+      const geo=new T.PlaneGeometry(1,1,n,rows.length-1);
+      const {position,uv}=geo.attributes;
+      const curve=t=>Math.sign(t)*Math.pow(Math.abs(t),power);
+      rows.forEach(([y,x,d,w,wrap=0,offset=0],j)=>{
+        for(let i=0;i<=n;i++){
+          const angle=(i/n-.5)*Math.PI*2,u=curve(Math.sin(angle)),v=curve(Math.cos(angle));
+          const k=j*(n+1)+i;
+          position.setXYZ(k,x+d*v+wrap*u*u,y,offset+w*u);
+          uv.setXY(k,w*u,y);
+        }
+      });
+      geo.computeVertexNormals();
+      const pad=new T.Mesh(geo,material);pad.castShadow=pad.receiveShadow=true;parent.add(pad);
+      return pad;
     }
-    const gamingBack=new T.Group();gamingBack.position.set(-.67,1.73,0);gamingBack.rotation.z=.1;chair.add(gamingBack);
-    const backProfile=new T.Shape();
-    backProfile.moveTo(-.54,0);backProfile.lineTo(-.66,.6);backProfile.lineTo(-.74,1.5);backProfile.lineTo(-.67,1.83);backProfile.lineTo(-.42,2.12);backProfile.lineTo(-.38,2.43);backProfile.quadraticCurveTo(0,2.54,.38,2.43);backProfile.lineTo(.42,2.12);backProfile.lineTo(.67,1.83);backProfile.lineTo(.74,1.5);backProfile.lineTo(.66,.6);backProfile.lineTo(.54,0);backProfile.closePath();
-    const backGeometry=new T.ExtrudeGeometry(backProfile,{depth:.16,bevelEnabled:true,bevelThickness:.035,bevelSize:.035,bevelSegments:3,steps:1});
-    const backShell=new T.Mesh(backGeometry,chairLeather);backShell.rotation.y=Math.PI/2;backShell.position.x=-.08;backShell.castShadow=true;backShell.receiveShadow=true;gamingBack.add(backShell);
-    box(.16,1.4,.96,.14,.99,0,chairInsert,gamingBack,.035);
-    for(const z of [-.58,.58]){
-      const wing=box(.23,1.26,.23,.15,1.06,z,chairAccent,gamingBack,.035);wing.rotation.x=z>0?-.12:.12;
-      tube([[.275,.2,z*.82],[.275,.75,z],[.275,1.4,z*1.08],[.22,1.75,z*.86]],.009,chairStitch,gamingBack);
-      // Dark harness-slot inserts beneath the integrated headrest.
-      box(.025,.17,.24,.115,1.84,z*.55,graphite,gamingBack,.006);
-      box(.03,.12,.18,.135,1.84,z*.55,metal,gamingBack,.004);
+    const welt=mat('#371b22',.6),thread=mat('#bb6870',.8);
+    function piping(points,parent,material=welt,r=.008){
+      const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
+      parent.add(new T.Mesh(new T.TubeGeometry(path,24,r,5,false),material));
     }
-    box(.23,.42,.77,.2,2.17,0,chairLeather,gamingBack,.055);
-    box(.025,.25,.58,.326,2.16,0,chairAccent,gamingBack,.008);
-    box(.27,.42,.97,.28,.43,0,chairLeather,gamingBack,.055);
-    // Removable headrest and lumbar pillows with elastic straps.
-    const headPillow=sphere(.42,2.02,0,.12,.17,.36,chairLeather,gamingBack);
-    sphere(.5,2.02,0,.035,.12,.3,chairAccent,gamingBack);
-    for(const z of [-.24,.24])box(.03,.36,.05,.38,2.2,z,graphite,gamingBack,.01);
-    const lumbar=sphere(.45,.72,0,.13,.21,.4,chairLeather,gamingBack);
-    sphere(.54,.72,0,.03,.15,.32,chairAccent,gamingBack);
+    box(1.335,.145,1.39,0,1.44,0,graphite,chair,.063);
+    const seatPad=new T.Group();seatPad.rotation.z=Math.PI/2;chair.add(seatPad);
+    chairPad(seatPad,[
+      [-.78,1.59,0,0],[-.768,1.59,.047,.55],[-.71,1.61,.117,.65],[-.57,1.62,.15,.7,.022],
+      [-.2,1.6,.141,.735,.043],[.24,1.595,.131,.735,.061],[.635,1.61,.124,.695,.051],[.715,1.61,0,0]
+    ],chairLeather);
+    chairPad(seatPad,[
+      [-.693,1.695,0,0],[-.61,1.729,.044,.448],[-.535,1.751,.047,.5,.01],
+      [-.25,1.73,.052,.53,.023],[.15,1.703,.051,.485,.036],[.491,1.714,.044,.437,.025],[.571,1.69,0,0]
+    ],chairInsert);
+    for(const side of [-1,1]){
+      chairPad(seatPad,[
+        [-.69,1.698,0,0,0,side*.57],[-.585,1.718,.061,.079,0,side*.587],
+        [-.232,1.773,.119,.124,0,side*.615],[.166,1.776,.134,.141,0,side*.61],
+        [.412,1.751,.117,.124,0,side*.587],[.563,1.693,0,0,0,side*.56]
+      ],chairAccent,.77);
+      piping([[.609,1.714,side*.603],[.29,1.832,side*.694],[-.154,1.85,side*.718],[-.461,1.761,side*.678]],chair,thread,.004);
+      piping([[.68,1.614,side*.67],[.161,1.646,side*.735],[-.299,1.656,side*.735],[-.611,1.655,side*.699]],chair);
+    }
+    const gamingBack=new T.Group();gamingBack.position.set(-.637,1.684,0);gamingBack.rotation.z=.122;chair.add(gamingBack);
+    chairPad(gamingBack,[
+      [-.067,0,0,0],[.021,0,.09,.502,.087],[.358,.026,.119,.625,.145],
+      [.733,.017,.12,.672,.116],[1.095,-.011,.119,.659,.108],[1.423,-.02,.127,.731,.11],
+      [1.57,-.022,.129,.76,.122],[1.748,-.014,.134,.706,.104],[1.928,-.004,.139,.555,.067],
+      [2.065,.003,.14,.445,.032],[2.33,.003,.14,.424,.032],[2.437,.005,.13,.389,.03],
+      [2.487,.006,.107,.31,.023],[2.515,.006,.073,.182,.01],[2.523,0,0,0]
+    ],chairLeather);
+    chairPad(gamingBack,[
+      [.081,.112,0,0],[.28,.173,.05,.423,.08],[.64,.178,.058,.476,.081],
+      [.996,.143,.054,.465,.071],[1.344,.136,.055,.493,.054],[1.589,.139,.041,.495,.055],
+      [1.71,.132,.027,.361,.037],[1.762,.11,0,0]
+    ],chairInsert);
+    for(const side of [-1,1]){
+      // Side bolsters sweep in from the lumbar wings to the shoulder blades.
+      chairPad(gamingBack,[
+        [.167,.176,0,0,0,side*.46],[.385,.255,.105,.118,0,side*.545],
+        [.681,.26,.126,.123,0,side*.581],[1.046,.209,.119,.111,0,side*.565],
+        [1.389,.203,.135,.117,0,side*.61],[1.57,.216,.123,.122,0,side*.637],
+        [1.718,.194,.082,.11,0,side*.588],[1.921,.118,0,0,0,side*.482]
+      ],chairAccent,.77);
+      piping([[.279,.313,side*.459],[.328,.648,side*.485],[.271,1.053,side*.481],
+        [.298,1.47,side*.523],[.252,1.699,side*.508],[.17,1.807,side*.484]],gamingBack,thread,.005);
+      piping([[.166,.262,side*.6],[.137,.682,side*.679],[.102,1.078,side*.663],
+        [.101,1.547,side*.76],[.073,1.756,side*.706],[.041,2.054,side*.444],[.041,2.33,side*.425]],gamingBack,chairAccent,.014);
+      // French seams and red leather inlays down the rear face.
+      const seamPath=[[.048,.375,side*.492],[.005,.626,side*.478],[-.031,1.084,side*.453],
+        [-.054,1.438,side*.489],[-.05,1.651,side*.51],[-.066,1.903,side*.412],[-.106,2.172,side*.309]];
+      piping(seamPath,gamingBack,chairAccent,.028);
+      piping(seamPath.map(([x,y,z])=>[x-.028,y,z]),gamingBack,thread,.003);
+      for(const face of [-1,1]){
+        const bezel=box(.055,.146,.243,face>0?.171:-.11,1.84,side*.305,graphite,gamingBack,.026);
+        bezel.rotation.x=-side*.237;
+        const slot=box(.032,.09,.19,face>0?.189:-.126,1.84,side*.305,deskBlack,gamingBack,.014);
+        slot.rotation.x=bezel.rotation.x;
+      }
+      box(.032,.404,.056,.183,2.042,side*.238,deskRubber,gamingBack,.006);
+    }
+    // Contoured head and lumbar cushions with inset piping.
+    chairPad(gamingBack,[
+      [1.885,.202,0,0],[1.937,.238,.1,.354,.02],[2.052,.251,.141,.417,.025],
+      [2.171,.242,.123,.408,.023],[2.227,.219,.087,.34,.021],[2.246,.2,0,0]
+    ],chairLeather,.65);
+    chairPad(gamingBack,[
+      [.19,.221,0,0],[.248,.284,.086,.381,.029],[.389,.312,.129,.451,.057],
+      [.528,.298,.117,.447,.041],[.626,.27,.069,.374,.026],[.661,.213,0,0]
+    ],chairLeather,.64);
+    for(const side of [-1,1]){
+      piping([[.313,1.934,side*.287],[.376,2.04,side*.328],[.351,2.171,side*.306],[.289,2.222,side*.256]],gamingBack,chairAccent,.013);
+      piping([[.351,.263,side*.323],[.433,.383,side*.369],[.403,.516,side*.359],[.333,.61,side*.295]],gamingBack,chairAccent,.013);
+    }
     // Embroidered abstract emblem on the headrest.
     const emblemCanvas=document.createElement('canvas');emblemCanvas.width=256;emblemCanvas.height=128;
     {const q=emblemCanvas.getContext('2d');q.translate(128,64);q.fillStyle='#b83a46';q.strokeStyle='#e8d6d6';q.lineWidth=3;
       for(const s of [-1,1]){q.beginPath();q.moveTo(0,-8);q.lineTo(s*70,-34);q.lineTo(s*96,-30);q.lineTo(s*46,6);q.lineTo(s*8,18);q.closePath();q.fill();q.stroke();}
       q.beginPath();q.moveTo(0,-26);q.lineTo(14,6);q.lineTo(0,36);q.lineTo(-14,6);q.closePath();q.fillStyle='#e8d6d6';q.fill();}
     const emblemMap=new T.CanvasTexture(emblemCanvas);emblemMap.colorSpace=T.SRGBColorSpace;
-    const emblem=new T.Mesh(new T.PlaneGeometry(.5,.25),new T.MeshStandardMaterial({map:emblemMap,transparent:true,roughness:.8,bumpMap:emblemMap,bumpScale:.004}));emblem.rotation.y=Math.PI/2;emblem.position.set(.317,2.3,0);gamingBack.add(emblem);
-    for(const z of [-.38,.38])box(.012,.31,.035,.422,.43,z,chairAccent,gamingBack,.003);
+    const emblemThread=new T.MeshStandardMaterial({map:emblemMap,alphaTest:.38,roughness:.87});
+    for(const face of [-1,1]){
+      const emblem=new T.Mesh(new T.PlaneGeometry(.385,.193),emblemThread);
+      emblem.rotation.y=face*Math.PI/2;
+      emblem.position.set(face>0?.394:-.139,face>0?2.074:2.266,0);gamingBack.add(emblem);
+    }
     // Adjustable arm posts, padded tops, recline hinges and height lever.
     for(const z of [-.86,.86]){
-      box(.11,.54,.1,.06,1.95,z,metal,chair,.018);
+      box(.144,.086,.346,.06,1.444,z*.878,graphite,chair,.018);
+      box(.134,.422,.122,.06,1.659,z,graphite,chair,.022);
+      box(.103,.349,.093,.06,1.975,z,metal,chair,.013);
       box(.15,.2,.13,.06,2.13,z,graphite,chair,.015);
-      box(.76,.11,.22,.11,2.29,z,chairLeather,chair,.03);
-      box(.08,.025,.04,.18,2.235,z,metal,chair,.004);
-      const hinge=cylinder(.105,.07,-.6,1.74,z*.82,graphite,chair);hinge.rotation.x=Math.PI/2;
+      box(.637,.084,.168,.104,2.228,z,graphite,chair,.031);
+      box(.761,.123,.217,.11,2.302,z,chairLeather,chair,.056);
+      box(.117,.033,.054,.18,2.203,z*1.1,metal,chair,.006);
+      box(.163,.301,.102,-.596,1.739,z*.84,graphite,chair,.042).rotation.z=.167;
+      cylinder(.105,.076,-.6,1.74,z*.899,graphite,chair).rotation.x=Math.PI/2;
+      cylinder(.059,.012,-.6,1.74,z*.951,metal,chair).rotation.x=Math.PI/2;
     }
     tube([[.04,1.41,.45],[.28,1.32,.74],[.46,1.32,.8]],.018,metal,chair);
     box(.17,.045,.08,.46,1.32,.8,graphite,chair,.01);
     for(let i=0;i<5;i++){
-      const a=i*Math.PI*2/5,leg=box(1.02,.1,.14,Math.cos(a)*.47,.27,Math.sin(a)*.47,aluminium,chair,.03);leg.rotation.y=-a;leg.rotation.z=-.05;
-      const rib=box(.85,.05,.05,Math.cos(a)*.45,.33,Math.sin(a)*.45,aluminium,chair,.015);rib.rotation.y=-a;
+      const a=i*Math.PI*2/5,leg=box(1.02,.1,.14,Math.cos(a)*.47,.307,Math.sin(a)*.47,aluminium,chair,.03);leg.rotation.y=-a;leg.rotation.z=-.135;
+      const rib=box(.85,.05,.05,Math.cos(a)*.45,.351,Math.sin(a)*.45,aluminium,chair,.015);rib.rotation.y=-a;rib.rotation.z=-.135;
       const cap=box(.06,.11,.15,Math.cos(a)*.97,.24,Math.sin(a)*.97,graphite,chair,.02);cap.rotation.y=-a;
-      const caster=new T.Group();caster.position.set(Math.cos(a)*.94,.14,Math.sin(a)*.94);caster.rotation.y=-a;chair.add(caster);
+      const caster=new T.Group();caster.position.set(Math.cos(a)*.94,.128,Math.sin(a)*.94);caster.rotation.y=-a+.25*Math.sin(i*2.7);chair.add(caster);
+      contact(.45,.426,2.35+.94*Math.cos(a-.12),-3.55+.94*Math.sin(a-.12),.8);
       box(.08,.12,.12,0,.07,0,metal,caster,.012);
-      for(const z of [-.07,.07]){const wheel=cylinder(.1,.055,0,0,z,graphite,caster);wheel.rotation.x=Math.PI/2;const hub=cylinder(.045,.058,0,0,z,chrome,caster);hub.rotation.x=Math.PI/2;}
+      for(const z of [-.07,.07]){const wheel=cylinder(.1,.055,0,0,z,graphite,caster);wheel.rotation.x=Math.PI/2;const hub=cylinder(.057,.058,0,0,z,metal,caster);hub.rotation.x=Math.PI/2;}
       box(.05,.15,.17,-.04,.09,0,graphite,caster,.02);
     }
     // Wall fan centered over the gap between desk end (-0.95 ft) and bed foot (-0.6 ft).
@@ -636,70 +921,195 @@
       const print=new T.Mesh(new T.PlaneGeometry(1.08,1.53),new T.MeshStandardMaterial({map:neutralPrint(i),roughness:.94}));print.position.set(x,0,.046);bedArt.add(print);
       const reverse=print.clone();reverse.position.z=-.036;reverse.rotation.y=Math.PI;bedArt.add(reverse);bedArtReverse.push(reverse);
     }
-    // Soft single bed: a rounded mattress, lofted duvet and naturally settled pillows.
-    const bed=new T.Group();bed.name='simple-neutral-linen-bed';model.add(bed);
-    box(3,.44,6.5,4.45,.4,2.65,oak,bed,.065);
-    for(const x of [3.1,5.8])for(const z of [-.35,5.65])box(.16,.3,.16,x,.15,z,oakEdge,bed);
-    box(3,1.9,.16,4.45,1.2,5.88,oak,bed,.07);
-    // A nearly white weave keeps the bedding neutral under daylight and warm lamps.
-    const beddingCanvas=document.createElement('canvas');beddingCanvas.width=beddingCanvas.height=256;
-    const beddingContext=beddingCanvas.getContext('2d');beddingContext.drawImage(clothMap.image,0,0,256,256);
-    const beddingPixels=beddingContext.getImageData(0,0,256,256);
-    for(let i=0;i<beddingPixels.data.length;i+=4){const tone=241+Math.round((beddingPixels.data[i]+beddingPixels.data[i+1]+beddingPixels.data[i+2])/3/255*12);beddingPixels.data[i]=beddingPixels.data[i+1]=beddingPixels.data[i+2]=tone;}
-    beddingContext.putImageData(beddingPixels,0,0);
-    const beddingMap=new T.CanvasTexture(beddingCanvas);beddingMap.colorSpace=T.SRGBColorSpace;beddingMap.wrapS=beddingMap.wrapT=T.RepeatWrapping;beddingMap.repeat.set(3,6);
-    const mattressMat=mat('#f3eee5',.98);mattressMat.map=beddingMap;mattressMat.bumpMap=clothMap;mattressMat.bumpScale=.003;
-    const duvetMat=mat('#d8d0c4',.99);duvetMat.map=beddingMap;duvetMat.bumpMap=clothMap;duvetMat.bumpScale=.004;duvetMat.side=T.DoubleSide;
-    const pillowFabric=mat('#eee8dc',.99);pillowFabric.map=beddingMap;pillowFabric.bumpMap=clothMap;pillowFabric.bumpScale=.003;
-    function softCushion(sx,sy,sz,material,parent=bed){
-      const geometry=new T.SphereGeometry(1,56,28),vertices=geometry.attributes.position;
-      const rounded=v=>Math.sign(v)*Math.pow(Math.abs(v),.48);
-      for(let i=0;i<vertices.count;i++){
-        const x=vertices.getX(i),y=vertices.getY(i),z=vertices.getZ(i);
-        const crease=.012*Math.sin(x*19+z*13)*Math.pow(1-Math.abs(y),3);
-        vertices.setXYZ(i,rounded(x)*sx,rounded(y)*sy+crease,rounded(z)*sz);
+    // Soft single bed, lounge upholstery and woven rug. Texture coordinates on
+    // the cloth meshes are in feet, so thread density stays constant over folds.
+    let textileSeed=31;
+    function textileNoise(){
+      textileSeed=(Math.imul(textileSeed,1664525)+1013904223)>>>0;
+      return textileSeed/4294967296-.5;
+    }
+    function weaveMap(tone,contrast,herringbone=false){
+      const n=256,pixels=new Uint8Array(n*n*4);
+      const yarn=Float32Array.from({length:n/2},textileNoise);
+      for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+        const warp=x>>2,weft=y>>2;
+        const twill=(herringbone&&warp%16>=8?-warp:warp)+weft;
+        const across=(twill&3)<2;
+        const fiber=(across?x:y)&3;
+        const grain=(fiber===0?-.55:fiber===3?.05:.27)+yarn[across?warp:weft+64]*.55+textileNoise();
+        const i=(y*n+x)*4;
+        pixels[i]=pixels[i+1]=pixels[i+2]=Math.min(255,tone+contrast*grain);
+        pixels[i+3]=255;
       }
-      geometry.computeVertexNormals();const mesh=new T.Mesh(geometry,material);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+      const t=new T.DataTexture(pixels,n,n);
+      t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;
+      t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;
+      t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;
+      return t;
     }
-    const mattress=softCushion(1.46,.34,3.15,mattressMat);mattress.position.set(4.45,.99,2.65);
-    // Soft piping around the mattress side, with no hard slab edge.
-    const mattressSeam=[];
-    for(let i=0;i<=144;i++){const angle=i/144*Math.PI*2,p=v=>Math.sign(v)*Math.pow(Math.abs(v),.18);mattressSeam.push([4.45+1.455*p(Math.cos(angle)),1.02,2.65+3.145*p(Math.sin(angle))]);}
-    tube(mattressSeam,.008,pillowFabric,bed);
-    function duvetHeight(x,z){
-      const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
-      const sideDrop=.4*smooth((-x-1.31)/.43),footDrop=.26*smooth((-.27-z)/.39);
-      const loft=.12*Math.max(0,1-x*x/2.8)*Math.max(0,1-Math.pow((z-1.7)/2.65,4));
-      const folds=.014*Math.sin(z*3.7+x*2.2)+.008*Math.sin(x*5-z*2.5);
-      const turnedEdge=.1*Math.exp(-Math.pow((z-3.88+.045*Math.sin(x*3))/.16,2));
-      return 1.43+loft+folds+turnedEdge-sideDrop-footDrop;
+    const neutralWeaveMap=weaveMap(180,38),beddingMap=weaveMap(245,14);
+    function textile(color,map=neutralWeaveMap,bump=.009){
+      return new T.MeshStandardMaterial({color,map,bumpMap:map,bumpScale:bump,roughness:.94,vertexColors:true});
     }
-    // One continuous cloth surface rolls over the exposed side and foot of the bed.
-    const duvetGeometry=new T.PlaneGeometry(3.24,4.88,84,116);duvetGeometry.rotateX(-Math.PI/2);
-    const duvetVertices=duvetGeometry.attributes.position;
-    for(let i=0;i<duvetVertices.count;i++){
-      const x=duvetVertices.getX(i)-.14,z=duvetVertices.getZ(i)+1.8;
-      duvetVertices.setXYZ(i,x,duvetHeight(x,z),z);
+    // Bake small-scale contact shading, seam tension and gathers into indexed
+    // surfaces once. A finer edge grid keeps rounded profiles on mobile.
+    function clothMesh(parent,material){
+      const vertices=[],uv=[],colors=[],indices=[];
+      function vertex(x,y,z,u,v,tone){
+        vertices.push(x,y,z);uv.push(u,v);colors.push(tone,tone,tone);
+        return vertices.length/3-1;
+      }
+      function quad(a,b,c,d){indices.push(a,b,c,a,c,d);}
+      function grid(nx,nz,sample,up=true){
+        const start=vertices.length/3;
+        for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
+          const k=sample(i/nx,j/nz);
+          if(i&&j){
+            const a=k-nx-2;
+            if(up)quad(a,k-1,k,a+1);else quad(a,a+1,k,k-1);
+          }
+        }
+        return start;
+      }
+      function finish(){
+        const g=new T.BufferGeometry();
+        g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+        g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+        g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+        g.setIndex(indices);g.computeVertexNormals();
+        const mesh=new T.Mesh(g,material);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);
+        return mesh;
+      }
+      return {vertex,quad,grid,finish};
     }
-    duvetGeometry.computeVertexNormals();const duvet=new T.Mesh(duvetGeometry,duvetMat);duvet.position.x=4.45;duvet.castShadow=false;duvet.receiveShadow=true;bed.add(duvet);
-    // Fine fabric hem follows the same draped surface.
-    const hem=[];for(let i=0;i<=100;i++){const z=-.62+i*4.82/100;hem.push([4.45-1.745,duvetHeight(-1.745,z)+.004,z]);}tube(hem,.006,duvetMat,bed);
-    const sleepingPillow=softCushion(1.12,.27,.56,pillowFabric);sleepingPillow.position.set(4.45,1.6,5.13);sleepingPillow.rotation.set(.14,-.055,.02);
-    for(const pillow of [sleepingPillow]){
-      const seamPoints=[],scale=[1.12,.56];
-      for(let i=0;i<=96;i++){const angle=i/96*Math.PI*2,p=v=>Math.sign(v)*Math.pow(Math.abs(v),.48);seamPoints.push([p(Math.cos(angle))*scale[0],0,p(Math.sin(angle))*scale[1]]);}
-      // The seam is in the pillow's local coordinates, so it follows the relaxed tilt.
-      const seamGroup=new T.Group();seamGroup.position.copy(pillow.position);seamGroup.rotation.copy(pillow.rotation);bed.add(seamGroup);tube(seamPoints,.006,pillowFabric,seamGroup);
+    // Two lofted faces taper towards a sewn perimeter. The extra rings form
+    // the welt and gusset in the same draw as the cushion itself.
+    function softPad(parent,material,kind,width,length,depth,phase=0){
+      const pillow=kind==='pillow',mattress=kind==='mattress',seat=kind==='seat';
+      const half=depth/2,rim=pillow?.035:mattress?.72:.47;
+      const power=pillow?2.8:mattress?18:9;
+      const resolution=pillow||mattress?(mobileRendering?14:20):(mobileRendering?12:16);
+      const nx=kind==='arm'?8:resolution,nz=mattress?resolution+10:resolution;
+      const cloth=clothMesh(parent,material);
+      const axis=t=>.8*Math.sin((t-.5)*Math.PI)+.4*(t-.5);
+      function profile(s,t){
+        const u=axis(s),v=axis(t),x=u*width/2,z=v*length/2;
+        const r=pillow?.065:.14;
+        const a=Math.max(0,1-(width/2-Math.abs(x))/r),b=Math.max(0,1-(length/2-Math.abs(z))/r);
+        const side=Math.sign(x)*a,end=Math.sign(z)*b;
+        const loft=Math.sqrt((1-Math.abs(u)**power)*(1-Math.abs(v)**power));
+        const ripple=Math.sin(u*14+v*7+phase+1.2*Math.cos(u*9-v*3))*.6+Math.sin(v*21+u*8-phase)*.4;
+        const gather=ripple*loft*(1-loft)*4;
+        const pinched=pillow?(.064*u*v+.016*ripple)*(1-loft):.003*ripple;
+        const drawIn=pillow?.09:0;
+        return {
+          x:x*(1-drawIn*(1-v*v)*u*u)+side*r*(Math.sqrt(1-b*b/2)-1),
+          z:z*(1-drawIn*(1-u*u)*v*v)+end*r*(Math.sqrt(1-a*a/2)-1),
+          side,end,loft,gather,pinched,u,v
+        };
+      }
+      function face(sign){
+        return cloth.grid(nx,nz,(s,t)=>{
+          const {x,z,side,end,loft,gather,pinched,u,v}=profile(s,t);
+          const crown=(mattress?.008:.035)*(1-u*u)*(1-v*v);
+          const y=half*(rim+(1-rim)*loft)+crown+gather*(pillow?.036:.014);
+          let shade=.8+.2*loft+.13*gather;
+          if(mattress)shade*=1-.59*Math.exp(-((x*x+3*(z-2.49)**2)*1.8));
+          if(seat||kind==='back')shade*=1-.35*Math.exp(-(((seat?v:-v)+.82)**2)*19);
+          const fold=sign<0?depth*rim:0;
+          return cloth.vertex(x,pinched+sign*y,z,x+side*fold,z+end*fold,shade);
+        },sign>0);
+      }
+      const top=face(1),bottom=face(-1),perimeter=[];
+      for(let i=0;i<nx;i++)perimeter.push(i);
+      for(let j=0;j<nz;j++)perimeter.push(j*(nx+1)+nx);
+      for(let i=nx;i>0;i--)perimeter.push(nz*(nx+1)+i);
+      for(let j=nz;j>0;j--)perimeter.push(j*(nx+1));
+      let previous=perimeter.map(i=>top+i);
+      function stitch(next){
+        for(let i=0;i<next.length;i++){
+          const j=(i+1)%next.length;
+          cloth.quad(previous[i],previous[j],next[j],next[i]);
+        }
+        previous=next;
+      }
+      const welt=pillow?[[0,.014,1.1]]:[[.009,.011,1.05],[.023,.001,.64],[half*rim,.017,.91]];
+      for(const [drop,offset,shade] of welt)stitch(perimeter.map(i=>{
+        const {x,z,side,end,pinched}=profile((i%(nx+1))/nx,Math.floor(i/(nx+1))/nz);
+        return cloth.vertex(x+offset*side,pinched+half*rim-(pillow?half*rim:drop),z+offset*end,x+drop*side,z+drop*end,shade);
+      }));
+      stitch(perimeter.map(i=>bottom+i));
+      return cloth.finish();
     }
-    for(const z of [1.4,3.8])box(2.6,.08,.025,4.45,.48,z,oakEdge,bed);
-    // Rug with a procedural woven surface, no external image assets.
-    const weave=document.createElement('canvas');weave.width=256;weave.height=256;
-    const ctx=weave.getContext('2d');ctx.fillStyle='#b4a38b';ctx.fillRect(0,0,256,256);
-    let seed=31;for(let i=0;i<18000;i++){seed=(seed*16807)%2147483647;const x=seed%256;seed=(seed*16807)%2147483647;const y=seed%256;ctx.fillStyle=i%2?'#c1b39c':'#a6967e';ctx.fillRect(x,y,1,2);}
-    const rugTex=new T.CanvasTexture(weave);rugTex.wrapS=rugTex.wrapT=T.RepeatWrapping;rugTex.repeat.set(4,5);rugTex.colorSpace=T.SRGBColorSpace;
-    const rugMaterial=new T.MeshStandardMaterial({map:rugTex,bumpMap:rugTex,bumpScale:.025,roughness:1});
-    box(4.8,.035,5.4,-.7,.07,1.65,rugMaterial,model,.008);
-    for(const z of [-1.08,4.38])for(let i=0;i<65;i++)box(.014,.012,.09,-3.03+i*.073,.064,z,linen);
+    const bed=new T.Group();bed.name='simple-neutral-linen-bed';model.add(bed);
+    box(3,.42,6.5,4.45,.41,2.65,oak,bed,.045);
+    box(2.91,.066,6.4,4.45,.2,2.65,oakEdge,bed,.014);
+    for(const x of [3.1,5.8])for(const z of [-.35,5.65])box(.16,.24,.16,x,.145,z,oakEdge,bed,.014);
+    box(3,1.9,.16,4.45,1.2,5.88,oak,bed,.045);
+    const mattressMat=textile('#f3eee5',beddingMap,.005);
+    const pillowFabric=textile('#eee8dc',beddingMap,.005);
+    const duvetMat=textile('#92a5ad');duvetMat.side=T.DoubleSide;
+    softPad(bed,mattressMat,'mattress',2.92,6.3,.72).position.set(4.45,.976,2.65);
+    const sleepingPillow=softPad(bed,pillowFabric,'pillow',2.22,1.19,.52,1.7);
+    sleepingPillow.position.set(4.45,1.595,5.08);sleepingPillow.rotation.set(-.14,-.055,.02);
+
+    // Unroll the duvet in cloth space. Bend it over the two exposed mattress
+    // edges, then turn the upper cuff back onto the bed through a half circle.
+    function clothBend(distance,radius){
+      const d=Math.max(0,distance),angle=Math.min(Math.PI/2,d/radius);
+      return {along:Math.min(0,distance)+radius*Math.sin(angle),
+        drop:radius*(1-Math.cos(angle))+Math.max(0,d-radius*Math.PI/2),slope:Math.sin(angle)};
+    }
+    const duvetCloth=clothMesh(bed,duvetMat);
+    const ridge=x=>Math.exp(-x*x)-.5*Math.exp(-((x-1.55)**2)*1.8);
+    duvetCloth.grid(mobileRendering?44:68,mobileRendering?74:108,(s,t)=>{
+      const a=3.57*s-2.095,b=6.08*t-1;
+      const turn=Math.max(0,b-4.2),angle=Math.min(Math.PI,turn/.09);
+      const turned=Math.max(0,turn-.09*Math.PI);
+      const h=Math.min(4.2,b)+.09*Math.sin(angle)-turned;
+      const side=clothBend(-a-1.26,.32),foot=clothBend(-h-.26,.39);
+      const x=-1.26-side.along,z=-.26-foot.along;
+      const cuff=.09*(1-Math.cos(angle))-.055*turned-.143*Math.max(0,1-(1-t)*43)**2
+        -.088*Math.exp(-(((b-4.2)/.19)**2));
+      const swell=Math.max(0,1-x*x/2.5)*Math.max(0,1-((z-1.65)/2.82)**4);
+      const fold=.058*ridge((z-.6*x-.46+.09*Math.sin(4*x))/.16)*Math.max(0,.68-.37*x)
+        +.046*ridge((z+.38*x-2.8+.1*Math.sin(x*4))/.13)*Math.max(0,.45+.48*x)
+        +.039*ridge((x+.61+.25*Math.sin(z*1.78))/.15)*Math.max(0,1-z*.35)
+        +.032*ridge((.73*z+.96*x-1.8+.076*Math.cos(z*5))/.097)*Math.min(1,Math.abs(x))
+        +.025*ridge((z-.25*x-2.2+.085*Math.sin(6*x))/.082)*Math.max(0,-x)
+        +.019*Math.sin(x*6+z*3+.75*Math.cos(z*4))+.011*Math.cos(x*3-z*8);
+      const leftWave=.048*Math.sin(z*7+side.drop*3)+.024*Math.cos(z*15-side.drop);
+      const footWave=.044*Math.sin(7*x+1.5*foot.drop)+.019*Math.sin(x*15);
+      const shade=1+1.7*fold-.13*(side.slope+foot.slope)-.24*Math.exp(-(((b-3.61)/.082)**2))
+        -.15*Math.exp(-(((Math.min(a+2.095,b+1)-.058)/.028)**2));
+      // Let the surplus fabric spread around the foot instead of collapsing
+      // the two hanging faces onto a single line at the corner.
+      return duvetCloth.vertex(4.45+x+side.slope*leftWave-.32*side.drop*foot.slope,
+        1.435+.115*swell+fold+cuff-Math.hypot(side.drop,foot.drop),
+        z+foot.slope*footWave-.29*foot.drop*side.slope+(1-foot.slope)*(.038*Math.sin(3*x)+.044*x),a,b,shade);
+    });
+    duvetCloth.finish();
+
+    // Woven binding, compressed edges and uneven cotton fringe on the floor.
+    const rugMaterial=textile('#ffe7c5',weaveMap(178,54,true),.022);
+    const rug=clothMesh(model,rugMaterial);
+    function boundEdge(t,size){
+      const inset=[0,.009,.026,.05,.078,.112,.15,.19];
+      const tm=Math.min(t,1-t),i=Math.round(tm*16);
+      return Math.sign(t-.5)*(i===8?0:size/2-inset[i]);
+    }
+    rug.grid(16,16,(s,t)=>{
+      const x=boundEdge(s,4.8),z=boundEdge(t,5.4);
+      const d=Math.min(2.4-Math.abs(x),2.7-Math.abs(z));
+      const tone=d<.014?.68:d<.04?1.16:d<.063?.83:d<.09?1.1:d<.133?.84:1;
+      return rug.vertex(x-.7,.028+.042*Math.min(1,d/.022),z+1.65,x*.72,z*.72,tone);
+    });
+    for(const side of [-1,1])for(let i=0;i<116;i++){
+      const x=-3.05+i*.041,drift=textileNoise()*.026,len=.085+textileNoise()*.066;
+      rug.grid(2,2,(s,t)=>rug.vertex(x+drift*t+(s-.5)*(.029-.013*t),
+        .036+.012*(1-t)+.007*Math.sin(s*Math.PI),1.65+side*(2.673+t*len),s,t,1.08+textileNoise()*.3),side>0);
+    }
+    rug.finish();
     // Keep the reference decor, but let the real plaster wall show between pieces.
     const animeWall=new T.Group();animeWall.name='user-reference-anime-wall';animeWall.position.set(-5.97,5.25,-1.05);animeWall.rotation.y=Math.PI/2;model.add(animeWall);
     const referenceTexture=new T.Texture();referenceTexture.colorSpace=T.SRGBColorSpace;referenceTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
@@ -711,46 +1121,61 @@
     const animeReverseFaces=[reverseReferenceFace];
     // One connected L sectional: three seats along anime wall, one return at AC wall.
     const sofa=new T.Group();sofa.name='connected-l-sofa-three-plus-one';sofa.position.set(-4.65,0,-2.65);sofa.rotation.y=Math.PI/2;model.add(sofa);
-    // Neutral grayscale weave keeps upholstery colors free of the earlier yellow-green cast.
-    const neutralWeave=document.createElement('canvas');neutralWeave.width=neutralWeave.height=512;const nwq=neutralWeave.getContext('2d');nwq.drawImage(clothMap.image,0,0,512,512);
-    const weavePixels=nwq.getImageData(0,0,512,512);for(let i=0;i<weavePixels.data.length;i+=4){const v=Math.round(weavePixels.data[i]*.2126+weavePixels.data[i+1]*.7152+weavePixels.data[i+2]*.0722);weavePixels.data[i]=weavePixels.data[i+1]=weavePixels.data[i+2]=v;}nwq.putImageData(weavePixels,0,0);
-    const neutralWeaveMap=new T.CanvasTexture(neutralWeave);neutralWeaveMap.wrapS=neutralWeaveMap.wrapT=T.RepeatWrapping;neutralWeaveMap.repeat.set(2,3);neutralWeaveMap.colorSpace=T.SRGBColorSpace;neutralWeaveMap.anisotropy=renderer.capabilities.getMaxAnisotropy();
     const sofaPalettes={dustyBlue:{label:'Dusty blue',color:'#92a5ad'},charcoal:{label:'Charcoal grey',color:'#55575b'},navy:{label:'Midnight navy',color:'#354658'},camel:{label:'Camel',color:'#b78a5a'},terracotta:{label:'Terracotta',color:'#aa6f5a'}};
-    const sofaFabric=mat(sofaPalettes.dustyBlue.color,.87);sofaFabric.map=neutralWeaveMap;sofaFabric.bumpMap=neutralWeaveMap;sofaFabric.bumpScale=.009;
-    duvetMat.map=neutralWeaveMap;
-    const sofaPiping=mat('#484a4e',.94);
-    for(const x of [-2.84,2.84])for(const z of [-.98,.98])cylinder(.065,.48,x,.24,z,oakEdge,sofa);
-    box(6.5,.5,2.55,0,.7,0,sofaFabric,sofa,.13);
-    box(6.3,1.58,.38,0,1.76,-1.08,sofaFabric,sofa,.12);
-    box(.42,1.66,2.6,-3.04,1.18,0,sofaFabric,sofa,.12);
-    for(const x of [-1.88,0,1.88]){
-      box(1.81,.38,1.92,x,1.14,.21,sofaFabric,sofa,.13);
-      const cushion=box(1.83,1.29,.4,x,1.98,-.79,sofaFabric,sofa,.12);cushion.rotation.x=-.13;
-      const edgeLoop=[];
-      for(let i=0;i<=80;i++){const a=i/80*Math.PI*2;edgeLoop.push([x+Math.sign(Math.cos(a))*Math.pow(Math.abs(Math.cos(a)),.22)*.87,1.338,.21+Math.sign(Math.sin(a))*Math.pow(Math.abs(Math.sin(a)),.22)*.925]);}
-      tube(edgeLoop,.007,sofaPiping,sofa);
+    const sofaFabric=textile(sofaPalettes.dustyBlue.color);
+    const sofaPiping=new T.MeshStandardMaterial({color:'#484a4e',roughness:.94,map:neutralWeaveMap,bumpMap:neutralWeaveMap,bumpScale:.008});
+    function sofaSection(group,width,arm){
+      const half=width/2;
+      for(const x of [.25-half,half-.25])for(const z of [-.98,.98]){
+        cylinder(.07,.46,x,.25,z,oakEdge,group);
+      }
+      box(width,.5,2.55,0,.7,0,sofaPiping,group,.106);
+      box(width-.14,.055,2.41,0,.448,0,sofaPiping,group,.02);
+      box(.42,1.66,2.6,arm*(half-.21),1.18,0,sofaPiping,group,.146);
+      const armPad=softPad(group,sofaFabric,'arm',.43,2.54,.15);
+      armPad.position.set(arm*(half-.21),1.995,0);
     }
-    const pillowMat=mat('#b57b62',.98);pillowMat.map=neutralWeaveMap;pillowMat.bumpMap=neutralWeaveMap;pillowMat.bumpScale=.012;
-    for(const [x,angle,m] of [[-2.02,-.2,pillowMat],[2.02,.2,linen]]){
-      const pillow=box(.79,.79,.24,x,1.72,-.29,m,sofa,.11);pillow.rotation.z=angle;pillow.rotation.x=-.18;
+    function sofaCushions(group,x,width,phase,corner=false){
+      if(!corner){
+        const pad=softPad(group,sofaFabric,'seat',width,2.025,.39,phase);
+        pad.position.set(x,1.135,.224);
+      }
+      const backrest=softPad(group,sofaFabric,'back',width,1.34,.415,phase+.6);
+      backrest.position.set(x,1.958,-.764);
+      backrest.rotation.set(Math.PI/2-.15+.015*Math.cos(phase),0,.015*Math.sin(phase));
     }
-    // A relaxed woven throw across one arm, with a draped front edge.
-    const throwMat=mat('#929298',1);throwMat.map=neutralWeaveMap;throwMat.bumpMap=neutralWeaveMap;throwMat.bumpScale=.014;throwMat.side=T.DoubleSide;
-    const throwGeo=new T.PlaneGeometry(1,2.05,24,50);throwGeo.rotateX(-Math.PI/2);const throwPos=throwGeo.attributes.position;
-    for(let i=0;i<throwPos.count;i++){const x=throwPos.getX(i),z=throwPos.getZ(i);throwPos.setY(i,.03*Math.sin(x*24+z*3)-Math.max(0,z-.63)*2.1);}
-    throwGeo.computeVertexNormals();const throwBlanket=new T.Mesh(throwGeo,throwMat);throwBlanket.position.set(1.93,1.37,.3);throwBlanket.receiveShadow=true;throwBlanket.castShadow=true;sofa.add(throwBlanket);
+    sofaSection(sofa,6.5,-1);
+    box(6.3,1.58,.38,0,1.74,-1.08,sofaPiping,sofa,.12);
+    sofaCushions(sofa,-1.89,1.82,1);
+    sofaCushions(sofa,-.02,1.82,3);
+    sofaCushions(sofa,1.766,1.666,5);
     // The corner has an uninterrupted seat junction; no arm separates the return.
     const sofaReturn=new T.Group();sofaReturn.name='integrated-one-seat-return-under-ac';sofaReturn.position.set(2,0,2.34);sofaReturn.rotation.y=-Math.PI/2;sofa.add(sofaReturn);
-    box(2.1,.5,2.55,0,.7,0,sofaFabric,sofaReturn,.13);
-    box(4.67,1.58,.38,-1.295,1.76,-1.08,sofaFabric,sofaReturn,.12);
-    box(.42,1.66,2.6,.84,1.18,0,sofaFabric,sofaReturn,.12);
-    box(1.69,.38,1.92,-.18,1.14,.21,sofaFabric,sofaReturn,.13);
-    const returnBack=box(1.7,1.29,.4,-.18,1.98,-.79,sofaFabric,sofaReturn,.12);returnBack.rotation.x=-.13;
-    const cornerBack=box(2.38,1.29,.4,-2.27,1.98,-.79,sofaFabric,sofaReturn,.12);cornerBack.rotation.x=-.13;
-    for(const x of [-.78,.76])for(const z of [-.98,.98])cylinder(.065,.48,x,.24,z,oakEdge,sofaReturn);
-    const returnPiping=[];
-    for(let i=0;i<=80;i++){const a=i/80*Math.PI*2;returnPiping.push([-.18+Math.sign(Math.cos(a))*Math.pow(Math.abs(Math.cos(a)),.22)*.81,1.338,.21+Math.sign(Math.sin(a))*Math.pow(Math.abs(Math.sin(a)),.22)*.925]);}
-    tube(returnPiping,.007,sofaPiping,sofaReturn);
+    sofaSection(sofaReturn,2.1,1);
+    box(4.22,1.58,.38,-1.14,1.74,-1.08,sofaPiping,sofaReturn,.12);
+    sofaCushions(sofaReturn,-.208,1.61,7);
+    sofaCushions(sofaReturn,-1.968,1.836,9,true);
+
+    const pillowMat=textile('#b57b62'),ivoryPillow=textile('#e4ded1');
+    for(const [x,angle,material] of [[-2.07,-.23,pillowMat],[1.99,.21,ivoryPillow]]){
+      const pillow=softPad(sofa,material,'pillow',.88,.86,.34,x*3);
+      pillow.position.set(x,1.734,-.29);
+      pillow.rotation.set(Math.PI/2-.34,-angle,x*.086);
+    }
+    // Keep the throw clear of the return cushion, with the pleats continuing
+    // around the front rail and into the free-hanging hem.
+    const throwMat=textile('#929298',neutralWeaveMap,.014);throwMat.side=T.DoubleSide;
+    const blanket=clothMesh(sofa,throwMat);
+    blanket.grid(mobileRendering?22:36,mobileRendering?30:46,(s,t)=>{
+      const b=-.535+t*2.58;
+      const turn=clothBend(b-.97,.368),z=.97+turn.along;
+      const ripple=.027*Math.sin(17*s+1.6*t)+.014*Math.cos(33*s-4*t)+.009*Math.sin(51*s+6*t);
+      const x=.56-.327*z+.951*(s-.5)+.024*Math.sin(4*z);
+      const height=1.414-turn.drop+ripple*(1-turn.slope)-.048*Math.min(1,x*x);
+      const hem=t>.975?.76:t>.94?1.34:t>.91?.78:1;
+      return blanket.vertex(x,height+.04*turn.slope*Math.cos(7*s),z+ripple*turn.slope,s,b,hem+4*ripple);
+    });
+    blanket.finish();
     contact(3.1,7.15,-4.65,-2.65,.6);contact(2.55,3.1,-2.31,-4.65,.6);
     function isolateReferenceDecor(image){
       const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
